@@ -1,0 +1,10 @@
+# Python 3.12 (tested with 3.12 on macOS / Apple M1 Pro)
+pandas==3.1.1
+tables==3.11.1        # to read the original HDF5 file
+pyarrow==26.0.1       # Parquet cache
+numpy==2.5.4
+scipy==1.18.1
+scikit-learn==1.9.1
+gensim==4.4.0
+matplotlib==3.11.2
+tabulate==0.10.0      # DataFrame.to_markdown for the report tables

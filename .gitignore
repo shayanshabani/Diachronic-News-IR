@@ -1,0 +1,13 @@
+data/
+models/
+*.h5
+*.parquet
+*.txt
+*.model
+*.npy
+venv/
+# keep the dependency list even though *.txt is ignored
+!requirements.txt
+__pycache__/
+report/
+results/

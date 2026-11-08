@@ -1,0 +1,32 @@
+"""
+CS533 Assignment 1 - Word Embeddings, Semantic Drift, and Retrieval Across Two
+Decades of News.
+
+Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+
+Entry point. Run from the repository root, e.g.
+
+    python src/main.py part1
+
+Parts 2-4 will be added as further sub-commands.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+# make `import config`, `import part1...` work regardless of the CWD
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="CS533 HW1 pipeline")
+    parser.add_argument("part", choices=["part1"], help="which part of the assignment to run")
+    args = parser.parse_args()
+
+    if args.part == "part1":
+        from part1.run import run
+        run()
+
+
+if __name__ == "__main__":
+    main()
