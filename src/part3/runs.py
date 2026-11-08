@@ -66,9 +66,10 @@ class RunStore:
         df["qid"] = df["qid"].astype("category")
         return df
 
-    def save(self) -> None:
+    def save(self, suffix: str = "") -> None:
+        """suffix: "" for Part 3, "_phrases" for the phrase bonus runs (same docnos)."""
         ALL_RUNS_DIR.mkdir(parents=True, exist_ok=True)
-        self.frame().to_parquet(ALL_RUNS_DIR / f"{self.test_set}.parquet", index=False)
+        self.frame().to_parquet(ALL_RUNS_DIR / f"{self.test_set}{suffix}.parquet", index=False)
         pd.Series(self.docnos, name="docno").to_frame().to_parquet(
             ALL_RUNS_DIR / f"{self.test_set}_docnos.parquet", index=False)
 
@@ -86,9 +87,15 @@ def write_trec(qids, rankings, docnos, tag: str, path) -> None:
                 f.write(f"{qid} Q0 {docnos[d]} {r} {s:.6f} {tag}\n")
 
 
-def load_runs(test_set: str) -> tuple:
-    """(runs DataFrame with a docno column, docno list) for Part 4."""
+def load_runs(test_set: str, include_phrases: bool = False) -> tuple:
+    """(runs DataFrame with a docno column, docno list) for Part 4; optionally
+    with the phrase bonus runs appended (if they have been produced)."""
     df = pd.read_parquet(ALL_RUNS_DIR / f"{test_set}.parquet")
+    ph = ALL_RUNS_DIR / f"{test_set}_phrases.parquet"
+    if include_phrases and ph.exists():
+        df = pd.concat([df, pd.read_parquet(ph)], ignore_index=True)
+        df["run"] = df["run"].astype("category")
+        df["qid"] = df["qid"].astype("category")
     docnos = pd.read_parquet(ALL_RUNS_DIR / f"{test_set}_docnos.parquet")["docno"].tolist()
     df["docno"] = np.asarray(docnos)[df["doc"].to_numpy()]
     return df, docnos

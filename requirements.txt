@@ -8,3 +8,4 @@ scikit-learn==1.9.1
 gensim==4.4.0
 matplotlib==3.11.2
 tabulate==0.10.0      # DataFrame.to_markdown for the report tables
+pytrec_eval-terrier==0.5.11   # reference implementation for the metric check of Part 4.1

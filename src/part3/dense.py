@@ -40,15 +40,18 @@ class WordVectors:
     """A model's raw vectors behind one lookup function: exact key for our own
     models, the lookup rule of 2.4 (w, w.capitalize(), w.upper()) for GN."""
 
-    def __init__(self, name: str, kv, case_lookup: bool = False):
+    def __init__(self, name: str, kv, case_lookup: bool = False, lookup=None):
+        """lookup: optional function (kv, word) -> key or None that overrides the
+        default (exact key, or gn_key when case_lookup is set)."""
         self.name, self.kv, self.case_lookup = name, kv, case_lookup
+        self.lookup = lookup or (gn_key if case_lookup else None)
         self._cache = {}
 
     def index(self, word: str) -> int:
         """Row of `word` in kv.vectors, or -1 if the model does not know it."""
         i = self._cache.get(word)
         if i is None:
-            key = gn_key(self.kv, word) if self.case_lookup else (
+            key = self.lookup(self.kv, word) if self.lookup else (
                 word if word in self.kv.key_to_index else None)
             i = self.kv.key_to_index[key] if key is not None else -1
             self._cache[word] = i

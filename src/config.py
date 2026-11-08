@@ -26,6 +26,8 @@ PART1_RESULTS = RESULTS_DIR / "part1"
 PART2_RESULTS = RESULTS_DIR / "part2"
 MODEL_DIR = DATA_DIR / "models"                            # trained Word2Vec models (Part 2)
 PART3_RESULTS = RESULTS_DIR / "part3"
+PART4_RESULTS = RESULTS_DIR / "part4"
+EVAL_DIR = DATA_DIR / "eval"                               # per-query metrics of every run (Part 4)
 ALL_RUNS_DIR = DATA_DIR / "runs"                           # every run of Part 3 (parquet, for Part 4)
 TREC_RUNS_DIR = ROOT_DIR / "runs"                          # TREC-format run files (submission)
 
@@ -172,3 +174,24 @@ QUERY_BATCH = 100                 # queries scored per matrix product
 QE_SHOW_TOPICS = ["T27", "T14", "T17", "T23", "T18"]   # technology, health, media, politics, middle east
 # 3.5: number of queries timed one by one for the latency measurement
 LATENCY_SAMPLE = 100
+
+
+# ---------------------------------------------------------------------------
+# Bonus: phrase detection (gensim Phrases)
+# ---------------------------------------------------------------------------
+PHRASER_FILE = "phraser_P1P2.pkl"
+PHRASE_MIN_COUNT = 10          # same as Word2Vec's min_count
+PHRASE_THRESHOLD = 10.0        # gensim's default (original Mikolov et al. scorer)
+M1P_FILE = "w2v_P1_phrases.model"
+M2P_FILE = "w2v_P2_phrases_continued.model"
+PHRASE_MODELS = ["M1p", "M2p", "GN"]   # GN contains phrases natively (New_York)
+
+
+# ---------------------------------------------------------------------------
+# Part 4: evaluation
+# ---------------------------------------------------------------------------
+KI_METRICS = ["MRR@10", "Success@1", "Success@10", "Recall@100"]
+TOPIC_METRICS = ["P@10", "P@100", "MAP@100"]
+PRIMARY = {"ki": "MRR@10", "topic": "MAP@100"}   # metric used for tuning and the main tests
+N_PERMUTATIONS = 10_000                          # paired randomisation test (Appendix B)
+SIGNIFICANCE = 0.05
