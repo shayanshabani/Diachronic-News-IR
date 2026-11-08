@@ -11,3 +11,4 @@ venv/
 __pycache__/
 report/
 results/
+runs/

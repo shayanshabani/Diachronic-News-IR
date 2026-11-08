@@ -26,6 +26,7 @@ All commands are run from the repository root.
 | `venv/bin/python src/main.py part1` | Part 1: load, describe, clean, tokenise, write corpora, rebuild + check the test collection, all statistics | ~1.5 min (+ ~1.5 min on the very first run to convert the HDF5 file to Parquet) |
 | `venv/bin/python src/main.py part2` | Part 2: train M1 / M2 (continued) / M2s, prepare Google News, drift measures, GN comparison, plots, emerging words and temporal analogues | first run ~14 min (training: M1 6.2 min, M2 3.7 min, M2s 3.6 min) + the one-time 1.6 GB GN download; afterwards ~35 s (models are reused) |
 | `venv/bin/python src/main.py part2 --retrain` | Same, but retrains the three Word2Vec models | ~14 min |
+| `venv/bin/python src/main.py part3` | Part 3: BM25 / TF-IDF / dense (tf-idf and SIF) indexes for C1 and C2, all retrieval runs (lexical, dense, QE grid, linear-fusion α grid, RRF) on KI1, KI2, T-C1, T-C2, OOV statistics, efficiency, correctness checks | ~2.5 min |
 
 Part 1 writes:
 
@@ -40,14 +41,20 @@ Part 2 (requires Part 1's corpora) writes:
 * `data/models/`: `w2v_P1.model` (M1), `w2v_P2_continued.model` (M2), `w2v_P2_scratch.model` (M2s), `gn_1M.kv` (Google News, 1M most frequent entries, fast reload), `procrustes_R_M2s_to_M1.npy`, token counts per corpus, and `training_log.json` (vocabulary sizes, training times and machine, so the report can be regenerated without retraining)
 * `results/part2/`: every table (`.csv` + `.md`), the two figures (`drift_pca.png`, `drift_measures_scatter.png`) and `summary.json`
 
+Part 3 (requires Parts 1 and 2) writes:
+
+* `data/runs/<test set>.parquet`: all 82 runs of each test set (top 100 per query), the input of Part 4; `data/runs/expansions.parquet`: the QE terms of every query
+* `runs/<test set>/<run>.run`: the untuned runs in TREC format (`qid Q0 docno rank score tag`)
+* `results/part3/`: OOV, expansion-term, candidate-set, indexing, latency, throughput and check tables
+
 The Google News model is downloaded by `gensim.downloader` into `~/gensim-data/` on the first run. With `workers > 1`, Word2Vec training is not bit-for-bit reproducible, so a retrain changes the numbers slightly. gensim 4.4 prints harmless `Exception ignored in: ...our_dot_float` lines during training; the vectors are unaffected (see the Part 2 report, 2.1).
 
 ### Code layout
 
 ```
 src/
-  main.py               entry point (python src/main.py part1 | part2)
-  config.py             paths, periods, Table 2 topics, URL regex, check sums, Word2Vec settings, Table 1 words
+  main.py               entry point (python src/main.py part1 | part2 | part3)
+  config.py             paths, periods, Table 2 topics, URL regex, check sums, Word2Vec settings, Table 1 words, retrieval settings
   preprocessing.py      the ONE tokeniser used everywhere (corpora, indexes, queries)
   utils.py              logging, timing, table saving, parallel map
   part1/
@@ -65,7 +72,18 @@ src/
     visualise.py        2.7  PCA drift plots, measures scatter
     emerging.py         2.8  emerging words, temporal analogues
     run.py              driver for Part 2
+  part3/
+    data.py             collections (text joined on web_url), queries, the retrieval token stream
+    lexical.py          3.1  TF-IDF, vectorised BM25 (Appendix B)
+    dense.py            3.2  averaged embeddings (tf-idf and SIF weighting), OOV statistics
+    qe.py               3.3  embedding-based query expansion + weighted BM25
+    hybrid.py           3.4  linear fusion (min-max) and RRF over the union of candidates
+    runs.py             top-k selection, run storage (Parquet), TREC export
+    checks.py           correctness checks against loop-based formulas
+    run.py              driver for Part 3 (incl. 3.5 timing)
 report/
   part1_report.md       Part 1 write-up (results, explanations and justifications)
   part2_report.md       Part 2 write-up
+  part3_report.md       Part 3 write-up
+runs/                   TREC-format run files
 ```

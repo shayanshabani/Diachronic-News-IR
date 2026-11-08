@@ -25,6 +25,9 @@ RESULTS_DIR = ROOT_DIR / "results"                         # tables / figures us
 PART1_RESULTS = RESULTS_DIR / "part1"
 PART2_RESULTS = RESULTS_DIR / "part2"
 MODEL_DIR = DATA_DIR / "models"                            # trained Word2Vec models (Part 2)
+PART3_RESULTS = RESULTS_DIR / "part3"
+ALL_RUNS_DIR = DATA_DIR / "runs"                           # every run of Part 3 (parquet, for Part 4)
+TREC_RUNS_DIR = ROOT_DIR / "runs"                          # TREC-format run files (submission)
 
 # ---------------------------------------------------------------------------
 # Time periods (Part 1.4). Inclusive year ranges, non-overlapping.
@@ -145,3 +148,27 @@ UNALIGNED_DEMO_WORDS = ["river", "coffee", "baseball"]
 # (zoom), an acronym vs. a person (ai), a new collocation (distancing) and a
 # person whose role changed (trump).
 PLOT_WORDS = ["zoom", "ai", "distancing", "trump"]
+
+
+# ---------------------------------------------------------------------------
+# Part 3: retrieval models
+# ---------------------------------------------------------------------------
+# Test sets: name -> (period / collection, query type). KI_k is searched on C_k;
+# the 32 topic queries are run on both collections.
+TEST_SETS = {"KI1": ("P1", "ki"), "KI2": ("P2", "ki"),
+             "T-C1": ("P1", "topic"), "T-C2": ("P2", "topic")}
+TOP_K = 100                       # documents retrieved per query
+BM25_K1, BM25_B = 1.2, 0.75       # 3.1 (b), Appendix B
+DENSE_MODELS = ["M1", "M2", "M2s", "GN"]          # 3.2
+SIF_A = 1e-3                      # 3.2 bonus: SIF weight a / (a + p(w)), Arora et al. 2017
+QE_MODELS = ["M1", "M2", "GN", "M2s"]             # 3.3 (M2s = bonus)
+QE_M = [5, 10, 20]
+QE_LAMBDA = [0.5, 1.0]
+HYBRID_MODELS = ["M1", "M2", "GN", "M2s"]         # 3.4 (M2s = bonus)
+HYBRID_ALPHAS = [round(0.1 * i, 1) for i in range(11)]
+RRF_K = 60
+QUERY_BATCH = 100                 # queries scored per matrix product
+# 3.3: topic queries whose expansion terms are shown in the report
+QE_SHOW_TOPICS = ["T27", "T14", "T17", "T23", "T18"]   # technology, health, media, politics, middle east
+# 3.5: number of queries timed one by one for the latency measurement
+LATENCY_SAMPLE = 100
