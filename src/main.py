@@ -7,8 +7,9 @@ Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
 Entry point. Run from the repository root, e.g.
 
     python src/main.py part1
+    python src/main.py part2 [--retrain]
 
-Parts 2-4 will be added as further sub-commands.
+Parts 3-4 will be added as further sub-commands.
 """
 import argparse
 import sys
@@ -20,12 +21,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="CS533 HW1 pipeline")
-    parser.add_argument("part", choices=["part1"], help="which part of the assignment to run")
+    parser.add_argument("part", choices=["part1", "part2"],
+                        help="which part of the assignment to run")
+    parser.add_argument("--retrain", action="store_true",
+                        help="part2: retrain the Word2Vec models even if they exist")
     args = parser.parse_args()
 
     if args.part == "part1":
         from part1.run import run
         run()
+    elif args.part == "part2":
+        from part2.run import run
+        run(retrain=args.retrain)
 
 
 if __name__ == "__main__":

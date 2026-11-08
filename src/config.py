@@ -23,6 +23,8 @@ OFFICIAL_TC_DIR = DATA_DIR / "nyt-tc-2026"                 # official test colle
 MY_TC_DIR = DATA_DIR / "my-tc"                             # my own rebuild of the test collection
 RESULTS_DIR = ROOT_DIR / "results"                         # tables / figures used in the report
 PART1_RESULTS = RESULTS_DIR / "part1"
+PART2_RESULTS = RESULTS_DIR / "part2"
+MODEL_DIR = DATA_DIR / "models"                            # trained Word2Vec models (Part 2)
 
 # ---------------------------------------------------------------------------
 # Time periods (Part 1.4). Inclusive year ranges, non-overlapping.
@@ -92,3 +94,54 @@ EXPECTED_N_CLEAN = 970_720
 EXPECTED_COLLECTION_SIZES = {"P1": 173_603, "P2": 210_664}
 
 RANDOM_STATE = 42
+
+
+# ---------------------------------------------------------------------------
+# Part 2: word embeddings and semantic drift
+# ---------------------------------------------------------------------------
+# 2.1 / 2.3: Word2Vec hyper-parameters, exactly as prescribed (workers is set at
+# run time to the number of CPU cores).
+W2V_PARAMS = dict(vector_size=300, window=5, sg=1, negative=5,
+                  min_count=10, sample=1e-3, epochs=5, seed=42)
+
+# Model files (in MODEL_DIR)
+M1_FILE = "w2v_P1.model"                 # M1  : trained on P1
+M2_FILE = "w2v_P2_continued.model"       # M2  : M1 continued on P2
+M2S_FILE = "w2v_P2_scratch.model"        # M2s : trained on P2 from scratch
+GN_FILE = "gn_1M.kv"                     # GN  : Google News, 1M most frequent entries
+PROCRUSTES_FILE = "procrustes_R_M2s_to_M1.npy"
+
+GN_NAME = "word2vec-google-news-300"
+GN_LIMIT = 1_000_000
+
+# 2.5: anchors for orthogonal Procrustes, neighbours for NN@k
+N_ANCHORS = 20_000
+NN_K = 10
+
+# Table 1 of the assignment
+DRIFT_CANDIDATES = [
+    "zoom", "delta", "booster", "variant", "lockdown", "distancing", "mask",
+    "quarantine", "positive", "spike", "remote", "essential", "trump", "pence",
+    "meta", "ai", "chair", "stream", "streaming", "tweet", "platform", "podcast",
+    "viral", "vaccine", "tesla", "uber", "apple", "cloud", "corona", "woke",
+]
+CONTROL_WORDS = ["river", "piano", "mountain", "wine", "coffee", "bread",
+                 "doctor", "bridge", "baseball"]
+# Our own additions (>= 5 required). Chosen because their dominant sense or
+# referent plausibly changed between 2005-2014 and 2015-2025 (see report).
+OWN_WORDS = ["tablet", "app", "followers", "unicorn", "surge", "isis",
+             "cell", "handle", "feed", "drone"]
+
+# 2.8 (b): words for temporal analogies
+ANALOGY_WORDS = ["covid", "zoom", "trump", "biden", "tiktok", "instagram",
+                 "netflix", "isis", "pandemic", "brexit"]
+
+# 2.1: sanity-check words (8 nearest neighbours in M1)
+SANITY_WORDS = ["obama", "iphone", "recession", "paris", "soccer"]
+# 2.5: words for the "unaligned comparisons are meaningless" demonstration
+UNALIGNED_DEMO_WORDS = ["river", "coffee", "baseball"]
+# 2.7: drifted words to plot (None = the four most-drifted drift candidates).
+# Chosen among the most drifted to cover four kinds of change: a product name
+# (zoom), an acronym vs. a person (ai), a new collocation (distancing) and a
+# person whose role changed (trump).
+PLOT_WORDS = ["zoom", "ai", "distancing", "trump"]

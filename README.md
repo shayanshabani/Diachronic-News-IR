@@ -24,6 +24,8 @@ All commands are run from the repository root.
 | Command | What it does | Time (Apple M1 Pro, 8 cores, 16 GB) |
 |---|---|---|
 | `venv/bin/python src/main.py part1` | Part 1: load, describe, clean, tokenise, write corpora, rebuild + check the test collection, all statistics | ~1.5 min (+ ~1.5 min on the very first run to convert the HDF5 file to Parquet) |
+| `venv/bin/python src/main.py part2` | Part 2: train M1 / M2 (continued) / M2s, prepare Google News, drift measures, GN comparison, plots, emerging words and temporal analogues | first run ~14 min (training: M1 6.2 min, M2 3.7 min, M2s 3.6 min) + the one-time 1.6 GB GN download; afterwards ~35 s (models are reused) |
+| `venv/bin/python src/main.py part2 --retrain` | Same, but retrains the three Word2Vec models | ~14 min |
 
 Part 1 writes:
 
@@ -33,12 +35,19 @@ Part 1 writes:
 * `data/my-tc/`: our rebuild of the test collection, in the official file formats
 * `results/part1/`: every table (`.csv` + `.md`), figure (`.png`) and number (`summary.json`) used in the report
 
+Part 2 (requires Part 1's corpora) writes:
+
+* `data/models/`: `w2v_P1.model` (M1), `w2v_P2_continued.model` (M2), `w2v_P2_scratch.model` (M2s), `gn_1M.kv` (Google News, 1M most frequent entries, fast reload), `procrustes_R_M2s_to_M1.npy`, token counts per corpus, and `training_log.json` (vocabulary sizes, training times and machine, so the report can be regenerated without retraining)
+* `results/part2/`: every table (`.csv` + `.md`), the two figures (`drift_pca.png`, `drift_measures_scatter.png`) and `summary.json`
+
+The Google News model is downloaded by `gensim.downloader` into `~/gensim-data/` on the first run. With `workers > 1`, Word2Vec training is not bit-for-bit reproducible, so a retrain changes the numbers slightly. gensim 4.4 prints harmless `Exception ignored in: ...our_dot_float` lines during training; the vectors are unaffected (see the Part 2 report, 2.1).
+
 ### Code layout
 
 ```
 src/
-  main.py               entry point (python src/main.py part1)
-  config.py             paths, periods, Table 2 topics, URL regex, check sums
+  main.py               entry point (python src/main.py part1 | part2)
+  config.py             paths, periods, Table 2 topics, URL regex, check sums, Word2Vec settings, Table 1 words
   preprocessing.py      the ONE tokeniser used everywhere (corpora, indexes, queries)
   utils.py              logging, timing, table saving, parallel map
   part1/
@@ -48,6 +57,15 @@ src/
     corpora.py          1.4  write corpus_P1.txt / corpus_P2.txt
     test_collection.py  1.5  build (Appendix A), compare with official, statistics, ablation
     run.py              driver for Part 1
+  part2/
+    embeddings.py       2.1-2.4  train M1 / M2 / M2s, prepare GN, the GN lookup rule
+    space.py            unit-vector spaces, nearest neighbours over explicit candidate sets, corpus counts
+    drift.py            2.5  Procrustes, cos_cont / cos_align / NN@10, Spearman, unaligned demo
+    gn_view.py          2.6  GN neighbours within M1's vocabulary, overlaps, casing analysis
+    visualise.py        2.7  PCA drift plots, measures scatter
+    emerging.py         2.8  emerging words, temporal analogues
+    run.py              driver for Part 2
 report/
   part1_report.md       Part 1 write-up (results, explanations and justifications)
+  part2_report.md       Part 2 write-up
 ```
