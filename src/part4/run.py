@@ -9,9 +9,10 @@ import json
 import pandas as pd
 
 from config import (DENSE_MODELS, HYBRID_MODELS, PART4_RESULTS, PERIODS, PHRASE_MODELS,
-                    QE_MODELS, TEST_SETS, TOP_K, TREC_RUNS_DIR)
+                    QE_MODELS, TEST_SETS, TREC_RUNS_DIR)
 from part4 import analysis, qdep, refcheck, temporal, tuning
 from part4.data import add_run, load_test_set
+from part3.runs import trec_scores
 from part4.significance import randomisation_test
 from part4.tables import results_table
 from utils import log, save_json, save_table
@@ -27,8 +28,9 @@ def export_trec(d, run: str) -> None:
     order = {q: i for i, q in enumerate(d.queries.qids)}
     r = r.assign(o=r["qid"].astype(str).map(order)).sort_values(["o", "rank"])
     with open(out / f"{run}.run", "w") as f:
-        for q, dn, rk in zip(r["qid"].astype(str), r["docno"], r["rank"]):
-            f.write(f"{q} Q0 {dn} {rk} {TOP_K + 1 - rk} {run}\n")
+        for q, g in r.groupby("o", sort=True):
+            for dn, rk, s in zip(g["docno"], g["rank"], trec_scores(g["score"])):
+                f.write(f"{g['qid'].iloc[0]} Q0 {dn} {rk} {s:.9g} {run}\n")
 
 
 def _strip(t: pd.DataFrame) -> pd.DataFrame:

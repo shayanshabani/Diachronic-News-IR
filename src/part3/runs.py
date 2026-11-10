@@ -70,11 +70,29 @@ class RunStore:
             write_trec(self.qids, self.runs[name], self.docnos, name, out / f"{name}.run")
 
 
+def trec_scores(scores) -> list:
+    """Scores for a TREC file, in ranking order. These are the real retrieval
+    scores (float32, as stored), except that exactly tied scores are lowered by a
+    tiny step (about 1e-6 of the score). trec_eval sorts by score and breaks ties
+    by docno, and pytrec_eval compares scores in single precision, so without
+    the step it would evaluate a different order than mine (ties are common in
+    BM25 and in the zero-score padding)."""
+    out, prev = [], None
+    for s in np.asarray(scores, dtype=np.float32):
+        if prev is not None and s >= prev:
+            s = np.float32(prev - max(abs(float(prev)) * 2.0 ** -20, 1e-6))
+            while s >= prev:                       # make sure float32 keeps it below
+                s = np.nextafter(s, np.float32(-np.inf))
+        out.append(s)
+        prev = s
+    return out
+
+
 def write_trec(qids, rankings, docnos, tag: str, path) -> None:
     with open(path, "w") as f:
-        for qid, (idx, _) in zip(qids, rankings):
-            for r, d in enumerate(idx, start=1):
-                f.write(f"{qid} Q0 {docnos[d]} {r} {TOP_K + 1 - r} {tag}\n")
+        for qid, (idx, sc) in zip(qids, rankings):
+            for r, (d, s) in enumerate(zip(idx, trec_scores(sc)), start=1):
+                f.write(f"{qid} Q0 {docnos[d]} {r} {s:.9g} {tag}\n")
 
 
 def load_runs(test_set: str, include_phrases: bool = False) -> tuple:

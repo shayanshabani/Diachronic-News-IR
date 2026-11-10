@@ -18,7 +18,8 @@ def read_ranking(path, qids, documents):
         qid, iteration, docno, rank, score, tag = line.split()
         docs = ranking[qid]
         if (qid not in qids or iteration != "Q0" or docno not in documents or docno in docs
-                or int(rank) != len(docs) + 1 or float(score) != TOP_K + 1 - int(rank)
+                or int(rank) != len(docs) + 1
+                or (docs and float(score) >= next(reversed(docs.values())))
                 or tag != path.stem):
             raise ValueError(f"Invalid entry in {path.name}: {line}")
         docs[docno] = float(score)

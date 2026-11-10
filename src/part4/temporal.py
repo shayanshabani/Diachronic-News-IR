@@ -61,12 +61,23 @@ def per_year_plot(tables: dict, path) -> None:
     fig, axes = plt.subplots(1, len(tables), figsize=(7 * len(tables), 5.2), squeeze=False)
     for ax, (ts, t) in zip(axes[0], tables.items()):
         x = list(range(len(t)))
+        styles = {"M1": ("-", "o"), "M2": ("-", "s"), "M2s": ("--", "^"), "GN": ("-.", "D")}
         for name in [c for c in t.columns if c != "queries"]:
             model = name.split()[-1]
             if name == "BM25":
                 ax.plot(x, t[name], color=INK, lw=2, ls=":", marker="D", ms=4, label="BM25")
             else:
-                ax.plot(x, t[name], color=COLORS.get(model, INK2), lw=2, marker="o", ms=4, label=name)
+                ls, mk = styles.get(model, ("-", "o"))
+                ax.plot(x, t[name], color=COLORS.get(model, INK2), lw=2, ls=ls, marker=mk, ms=4,
+                        label=name)
+        # years without queries (KI1 has none in 2007-2010): mark the jump on the axis
+        years = list(t.index)
+        for i in range(1, len(years)):
+            if years[i] - years[i - 1] > 1:
+                ax.axvline(i - 0.5, color=INK2, lw=0.8, ls=(0, (2, 3)))
+                lo, hi = ax.get_ylim()
+                ax.text(i - 0.45, hi - 0.02 * (hi - lo), f"no queries {years[i - 1] + 1}-{years[i] - 1}",
+                        fontsize=7, color=INK2, va="top", ha="left", rotation=90)
         ax.set_xticks(x)
         ax.set_xticklabels([f"{y}\n(n={n})" for y, n in zip(t.index, t["queries"])], fontsize=8)
         ax.set_title(f"{ts}: MRR@10 per publication year of the target", loc="left", fontsize=11, color=INK)

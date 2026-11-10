@@ -15,6 +15,15 @@ from part2.embeddings import gn_key
 from part2.space import Space, nn_overlap
 
 
+def _wilcoxon(a, b) -> float:
+    if not (a != b).any():
+        return 1.0
+    try:
+        return float(wilcoxon(a, b).pvalue)
+    except ValueError:
+        return float("nan")
+
+
 class GNView:
     def __init__(self, gn_kv, m1: Space, m2: Space, p2_vocab):
         self.gn_kv = gn_kv
@@ -73,8 +82,9 @@ class GNView:
 
     @staticmethod
     def summary(df: pd.DataFrame, groups: pd.Series) -> pd.DataFrame:
-        """Mean overlaps per word group, and a paired Wilcoxon test of
-        NN@10(GN,M1) vs NN@10(GN,M2) over the words."""
+        """Mean overlaps per word group, and paired Wilcoxon tests of
+        NN@10(GN,M1) vs NN@10(GN,M2) over the words, for the restricted
+        candidate set C and for the unfiltered (full-vocabulary) overlaps."""
         d = df.join(groups)
         rows = []
         for name, g in [("all", d)] + list(d.groupby("group")):
@@ -92,7 +102,9 @@ class GNView:
                          "#closer to M1": int((diff > 0).sum()),
                          "#closer to M2": int((diff < 0).sum()),
                          "#ties": int((diff == 0).sum()),
-                         "Wilcoxon p (GN-M1 vs GN-M2)": p})
+                         "Wilcoxon p (GN-M1 vs GN-M2)": p,
+                         "Wilcoxon p unfiltered": _wilcoxon(g["NN@10(GN,M1) unfiltered"],
+                                                            g["NN@10(GN,M2) unfiltered"])})
         return pd.DataFrame(rows).set_index("words")
 
     def casing_table(self, words, k: int = 8) -> pd.DataFrame:
