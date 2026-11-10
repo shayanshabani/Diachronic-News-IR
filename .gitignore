@@ -1,12 +1,13 @@
-data/
+data/*
+!data/my-tc/
 models/
 *.h5
 *.parquet
 *.txt
 *.model
 *.npy
-!data/my-tc/*
 !requirements.txt
 venv/
 __pycache__/
 .DS_Store
+!data/my-tc/**

@@ -1,0 +1,33 @@
+tid	query	paths
+T01	africa	world/africa
+T02	art	arts/design
+T03	asia	world/asia
+T04	baseball	sports/baseball
+T05	basketball	sports/basketball
+T06	books	books books/review
+T07	dance	arts/dance
+T08	economy	business/economy
+T09	europe	world/europe
+T10	fashion	fashion
+T11	food	dining
+T12	football	sports/football
+T13	golf	sports/golf
+T14	health	health
+T15	hockey	sports/hockey
+T16	latin america	world/americas
+T17	media	business/media
+T18	middle east	world/middleeast
+T19	movies	movies
+T20	music	arts/music
+T21	olympics	sports/olympics
+T22	personal finance	your-money
+T23	politics	us/politics
+T24	real estate	realestate
+T25	science	science
+T26	soccer	sports/soccer
+T27	technology	technology
+T28	television	arts/television
+T29	tennis	sports/tennis
+T30	theater	theater
+T31	travel	travel
+T32	weddings	fashion/weddings
