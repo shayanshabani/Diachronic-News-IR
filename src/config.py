@@ -1,12 +1,9 @@
 """
-Global configuration for the CS533 Assignment 1 project.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
-Assignment 1: Word Embeddings, Semantic Drift, and Retrieval Across Two Decades of News
-
-Every path and constant that is shared between the parts of the assignment lives
-here, so that the rules of the assignment (periods, topic table, URL regex, ...)
-are written down exactly once.
+Paths and constants shared by all parts (periods, the Table 2 topics, URL regex,
+Word2Vec settings, Table 1 words, retrieval and evaluation settings).
+Keeping them here means each rule of the assignment is written only once.
 """
 from pathlib import Path
 

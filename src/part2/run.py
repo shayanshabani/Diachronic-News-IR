@@ -1,12 +1,8 @@
 """
-Driver for Part 2 - Word embeddings and semantic drift.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-    python src/main.py part2 [--retrain]
-
-Every table goes to results/part2/ as .csv + .md, figures as .png, and scalar
-results to results/part2/summary.json. Models are stored in data/models/.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 2 driver (python src/main.py part2). Trains the models if needed and
+writes all tables and figures to results/part2/.
 """
 import json
 
@@ -117,7 +113,7 @@ def run(retrain: bool = False) -> None:
     save_table(gn_cmp.join(drift[["group"]]).sort_values("NN@10(M1,M2)"), OUT, "gn_overlap")
     save_table(GNView.summary(gn_cmp, drift["group"]), OUT, "gn_overlap_summary")
     save_table(pd.DataFrame({f"{m} top-10 (within C)": {w: ", ".join(l[m]) for w, l in gn_lists.items()}
-                             for m in ("GN", "M1", "M2")}), OUT, "gn_neighbours")
+                             for m in ("GN", "M1", "M2", "GN (all M1 vocab)")}), OUT, "gn_neighbours")
     casing = gnv.casing_table(words)
     save_table(casing, OUT, "gn_casing")
     save_table(GNView.casing_summary(casing, drift["group"]), OUT, "gn_casing_summary")

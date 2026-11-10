@@ -1,20 +1,11 @@
 """
-Bonus - Phrase detection with gensim Phrases, and phrase-aware Word2Vec models.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-1. Learn ONE phrase model (gensim Phrases, original Mikolov et al. scorer,
-   min_count = 10, threshold = 10, ENGLISH_CONNECTOR_WORDS so that "secretary of
-   state" can become secretary_of_state) on the two training corpora, which keep
-   stop words, and freeze it. A single phraser makes the phrase tokens identical
-   for every model, document and query.
-2. Rewrite corpus_P1.txt / corpus_P2.txt with phrases joined by "_"
-   (data/corpora/corpus_P{1,2}_phrases.txt).
-3. Train M1p on the phrased P1 corpus and M2p = M1p continued on the phrased P2
-   corpus, with exactly the Word2Vec settings of Part 2 (the M1 -> M2 recipe).
-
-Limitation (stated in the report): the phraser sees P1 and P2 counts, so M1p's
-tokenisation (not its vectors) uses some information from after 2014.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Bonus: learn phrases with gensim Phrases (min_count 10, threshold 10,
+connector words so that e.g. secretary_of_state is possible) on both corpora,
+write phrased copies of the corpora, and train M1p and M2p with the same
+settings and recipe as M1 and M2. One phraser is used for everything so that
+all models, documents and queries share the same phrase tokens.
 """
 import json
 import pickle

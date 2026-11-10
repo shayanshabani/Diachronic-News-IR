@@ -1,18 +1,10 @@
 """
-Part 3.1 - Lexical baselines: TF-IDF (cosine) and a vectorised BM25.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-BM25 (Appendix B), with N documents, df_t, |d| in tokens and avgdl:
-
-    BM25(t, d) = idf(t) * tf(t,d) (k1 + 1) / ( tf(t,d) + k1 (1 - b + b |d| / avgdl) )
-    idf(t)     = ln( 1 + (N - df_t + 0.5) / (df_t + 0.5) )          (always > 0)
-    s(q, d)    = sum_{t in q} w_t BM25(t, d)
-
-All BM25(t, d) values are precomputed once into a sparse |V| x N matrix W, so a
-batch of queries (a sparse matrix Q of term weights) is scored by one product
-Q W. Query term weights: w_t = 1 for each DISTINCT original query term (QE adds
-weighted expansion terms, part3/qe.py).
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3.1: TF-IDF (sklearn, sublinear tf, cosine) and BM25 with k1 = 1.2,
+b = 0.75 and the idf of Appendix B, ln(1 + (N - df + 0.5) / (df + 0.5)).
+All BM25(t, d) values are stored in one sparse matrix, so scoring a batch of
+queries is a single sparse product. Each distinct query term has weight 1.
 """
 import numpy as np
 import scipy.sparse as sp

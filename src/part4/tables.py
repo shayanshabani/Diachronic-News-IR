@@ -1,13 +1,8 @@
 """
-Part 4.2 - Main results tables, with paired randomisation tests against BM25.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Every cell is the mean over ALL queries of the test set. A run that differs
-significantly from BM25 on that metric (two-sided paired randomisation test,
-10,000 sign flips, p < 0.05) is marked ▲ (better) or ▼ (worse). Because a table
-tests many runs, the primary metric is also given with its p-value and with a
-Holm-Bonferroni correction over the rows of the table.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4.2: main result tables. Every run is tested against BM25 on each
+metric; for the main metric the p-value and a Holm correction are added.
 """
 import numpy as np
 import pandas as pd

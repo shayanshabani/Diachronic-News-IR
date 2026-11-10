@@ -1,16 +1,8 @@
 """
-Part 3 - Top-k selection and run storage.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-A *ranking* of one query is a pair (doc_indices, scores), best first. A *run* is
-one ranking per query. All runs of a test set are kept in one compact Parquet
-file (data/runs/<test set>.parquet: run, qid, doc, rank, score) that Part 4
-evaluates; any run can be exported to the TREC format
-
-    qid Q0 docno rank score tag
-
-(top 100 per query) for the submission (runs/<test set>/<run>.run).
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3: top-k selection and storing runs. All runs of a test set go into one
+parquet file (used by Part 4), and selected runs are written in TREC format.
 """
 import numpy as np
 import pandas as pd

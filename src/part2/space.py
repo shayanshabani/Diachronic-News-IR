@@ -1,13 +1,9 @@
 """
-A small, explicit "vector space" abstraction used by all Part 2 analyses.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-A `Space` is a list of words plus a matrix of their LENGTH-NORMALISED vectors,
-so cosine similarity is a dot product and nearest-neighbour search over a
-restricted candidate set (e.g. "only M1's vocabulary", "only words seen >= 10
-times in P2") is a single matrix product. Keeping the candidate set explicit is
-what makes neighbour lists of different models comparable.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+A small helper class: a list of words and their unit vectors. Cosine is then
+a dot product and neighbour search over a chosen set of candidate words is one
+matrix product. Also counts the raw token frequencies of the corpora.
 """
 from collections import Counter
 

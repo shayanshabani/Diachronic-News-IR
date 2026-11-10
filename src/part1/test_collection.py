@@ -1,18 +1,9 @@
 """
-Part 1.5 - Build the time-split test collection from the rules of Appendix A,
-compare it with the official nyt-tc-2026 files, and compute its statistics.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
-
-Sections
-  1. build_test_collection()  : A.2 URL parsing, A.3 collections + docnos,
-                                A.4 known-item queries, A.5 topic qrels
-  2. write_test_collection()  : write our rebuild in the official file formats
-  3. compare_with_official()  : number of differences per file (should be 0)
-  4. load_official()          : the official files (used for all experiments)
-  5. statistics               : collection sizes, topic distribution, query-length
-                                stats, examples, query-term coverage of the target
-  6. preprocessing ablation   : effect of the acronym / possessive rules on queries
+Part 1.5: rebuild the test collection with the rules of Appendix A, compare
+it with the official files, and compute the statistics for the report
+(sizes, topics, query lengths, coverage of query terms, ablation).
 """
 import hashlib
 import re
@@ -66,7 +57,7 @@ def build_test_collection(clean: pd.DataFrame) -> dict:
     df["path"], df["slug"] = parts["path"], parts["slug"]
     log(f"URLs not matching the A.2 pattern: {df['path'].isna().sum():,}")
 
-    # A.4 (i): slug frequency among ALL cleaned articles (both periods)
+    # A.4 (i): slug frequency among all cleaned articles (both periods)
     slug_count = df["slug"].value_counts()
     df["slug_unique"] = df["slug"].map(slug_count).eq(1)
 

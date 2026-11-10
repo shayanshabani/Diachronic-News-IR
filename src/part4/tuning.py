@@ -1,15 +1,8 @@
 """
-Part 4.3 - Tune on the past, test on the future.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-For each model and each query type, the QE setting (m, lambda) and the linear
-hybrid weight alpha are selected on the P1 test set (KI1 for known-item, T-C1 for
-topic queries) by the primary metric (MRR@10 / MAP@100), and applied unchanged
-to P2 (KI2 / T-C2). The "oracle" is the best setting chosen on P2 itself; the gap
-is oracle - selected, measured on P2. Ties in the selection are broken by the
-grid order (smaller m, smaller lambda, smaller alpha first), so selection is
-deterministic.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4.3: choose the QE setting and alpha on P1, apply them to P2, and
+compare with the best setting on P2 (oracle). Also the alpha plot.
 """
 import matplotlib
 
@@ -71,7 +64,7 @@ def grid_table(tuned: pd.DataFrame, method: str) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index(["query type", "model", "setting"])
 
 
-def alpha_plot(tuned: pd.DataFrame, path, fig_no: int) -> None:
+def alpha_plot(tuned: pd.DataFrame, path) -> None:
     """Effectiveness against alpha, both periods, one panel per query type."""
     fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
     for ax, kind in zip(axes, ("ki", "topic")):
@@ -95,8 +88,6 @@ def alpha_plot(tuned: pd.DataFrame, path, fig_no: int) -> None:
         ax.tick_params(colors=INK2)
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=4, frameon=False, fontsize=9)
-    fig.suptitle(f"Figure {fig_no}. Linear hybrid: effectiveness against α on P1 and P2 "
-                 "(thin vertical lines: α selected on P1)", fontsize=12, color=INK, y=0.99)
-    fig.tight_layout(rect=(0, 0.1, 1, 0.95))
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(path, dpi=160)
     plt.close(fig)

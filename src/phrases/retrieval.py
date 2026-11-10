@@ -1,21 +1,10 @@
 """
-Bonus - Retrieval with phrase tokens.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-The phrased retrieval token stream is  tokenize(text) -> phraser -> stop-word
-removal  (the phraser needs the stop words: "secretary of state"); a phrase
-token such as middle_east or new_york is kept like any other token. It is
-applied to documents AND queries, and a separate BM25 index is built on it.
-
-Runs (top 100, written to data/runs/<test set>_phrases.parquet):
-  bm25-ph                       BM25 on phrased tokens (reference for the two below)
-  dense-ph-<M>                  dense retrieval (tf-idf weighting), M in M1p, M2p, GN
-  qe-ph-<M>-m<m>-l<lambda>      embedding QE + weighted BM25 on the phrased index
-
-GN contains phrases natively (New_York, Secretary_of_State); a phrase token is
-looked up as w, then with its non-connector parts capitalised, then upper-case;
-single words use the lookup rule of Part 2.4.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Bonus: retrieval with phrase tokens (BM25, dense and QE with M1p, M2p and GN).
+Documents and queries are tokenised, phrased and then stop words are removed.
+GN already contains phrases like New_York, so phrase tokens are looked up with
+capitalised parts.
 """
 import time
 

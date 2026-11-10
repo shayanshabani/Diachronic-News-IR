@@ -1,13 +1,8 @@
 """
-Part 2.8 - Emerging words and temporal analogies.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-(a) The most frequent P2 words that are not in M1's vocabulary (i.e. occur fewer
-    than min_count = 10 times in P1).
-(b) Temporal analogues (Szymanski 2017): for a P2 word w, the M1 words closest
-    to M2[w] (same space by continued training) and to M2s[w] R (Procrustes-
-    aligned), excluding w itself - "what played this role in 2005-2014?".
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 2.8: the most frequent P2 words that M1 does not know, and the temporal
+analogues (M1 words closest to M2[w] and to M2s[w] R).
 """
 import pandas as pd
 

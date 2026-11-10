@@ -1,7 +1,7 @@
 """
-Small shared helpers: timing, logging and saving result tables.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Small helpers: logging, a timer, saving tables as csv + md, and a parallel map.
 """
 import json
 import time

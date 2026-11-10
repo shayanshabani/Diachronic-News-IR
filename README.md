@@ -26,9 +26,9 @@ All commands are run from the repository root.
 | `venv/bin/python src/main.py part1` | Part 1: load, describe, clean, tokenise, write corpora, rebuild + check the test collection, all statistics | ~1.5 min (+ ~1.5 min on the very first run to convert the HDF5 file to Parquet) |
 | `venv/bin/python src/main.py part2` | Part 2: train M1 / M2 (continued) / M2s, prepare Google News, drift measures, GN comparison, plots, emerging words and temporal analogues | first run ~14 min (training: M1 6.2 min, M2 3.7 min, M2s 3.6 min) + the one-time 1.6 GB GN download; afterwards ~35 s (models are reused) |
 | `venv/bin/python src/main.py part2 --retrain` | Same, but retrains the three Word2Vec models | ~14 min |
+| `venv/bin/python src/main.py part3` | Part 3: BM25 / TF-IDF / dense (tf-idf and SIF) indexes for C1 and C2, all retrieval runs (lexical, dense, QE grid, linear-fusion α grid, RRF) on KI1, KI2, T-C1, T-C2, OOV statistics, efficiency, correctness checks | ~2.5 min |
 | `venv/bin/python src/main.py phrases` | Bonus: learn phrases (gensim `Phrases`), write phrased corpora, train M1p / M2p (skipped if present), phrase-aware retrieval runs | first run ~11 min (M1p 5 min, M2p 3.6 min); afterwards ~1.5 min |
 | `venv/bin/python src/main.py part4` | Part 4: metrics (+ check against pytrec_eval), tuning on P1, main tables with randomisation tests, temporal and per-query analyses, query-dependent fusion (bonus), TREC export of every 4.2 run | ~1.5 min |
-| `venv/bin/python src/main.py part3` | Part 3: BM25 / TF-IDF / dense (tf-idf and SIF) indexes for C1 and C2, all retrieval runs (lexical, dense, QE grid, linear-fusion α grid, RRF) on KI1, KI2, T-C1, T-C2, OOV statistics, efficiency, correctness checks | ~2.5 min |
 
 Part 1 writes:
 
@@ -56,6 +56,10 @@ The phrase bonus writes `data/models/{phraser_P1P2.pkl, w2v_P1_phrases.model, w2
 Part 4 writes `results/part4/` (tables, `alpha_curves.png`, `per_year.png`), `data/eval/` (per-query metrics of every run) and a TREC run file for every run of the 4.2 tables in `runs/<test set>/`.
 
 The Google News model is downloaded by `gensim.downloader` into `~/gensim-data/` on the first run. With `workers > 1`, Word2Vec training is not bit-for-bit reproducible, so a retrain changes the numbers slightly. gensim 4.4 prints harmless `Exception ignored in: ...our_dot_float` lines during training; the vectors are unaffected (see the Part 2 report, 2.1).
+
+### Submission
+
+The ZIP for Moodle contains `src/`, `requirements.txt`, `README.md`, `runs/` (TREC run files of every run in the 4.2 tables) and the report PDF. `data/` (dataset, caches, trained models), `venv/`, `results/`, `__pycache__/` and `.DS_Store` are left out, as the assignment asks.
 
 ### Code layout
 

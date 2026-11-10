@@ -1,13 +1,9 @@
 """
-Part 3 - Loading the official test collection with document text.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-The official files (data/nyt-tc-2026/) contain ids and labels only; the text of
-a document is obtained by joining on web_url with the cleaned articles of Part 1.
-Documents and queries go through the SAME tokeniser (preprocessing.tokenize)
-with stop-word removal (the "retrieval" token stream, used by every model of
-Part 3, lexical and dense alike).
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3: load the official collections and queries. The official files have
+no text, so documents are joined with the cleaned articles on web_url.
+Documents and queries both go through the tokeniser with stop words removed.
 """
 from dataclasses import dataclass
 from functools import partial

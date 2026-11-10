@@ -1,17 +1,11 @@
 """
-Part 2.6 - The pretrained Google News model's view of the target words.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-GN neighbours are searched only among words of M1's vocabulary (mapped to GN with
-the lookup rule of 2.4), so they are comparable with M1/M2 neighbour lists. To
-make the comparison exact, all three models search the SAME candidate set
-
-    C = { w in M1 vocab : lookup(w) is in GN  and  w occurs >= 10 times in P2 },
-
-a subset of M1's vocabulary. Any difference between the three neighbour lists is
-then caused by the models, never by different candidate words. (The P2 condition
-removes the stale, never-updated vectors from M2, see drift.py.)
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 2.6: Google News neighbours of the target words, searched among M1's
+vocabulary, and their overlap with the M1 and M2 neighbours. GN, M1 and M2 all
+search the same candidate set C (M1 words GN knows and that occur >= 10 times
+in P2); the unfiltered overlap is computed as well. Also compares the
+lower-case and capitalised GN entries (apple vs Apple).
 """
 import pandas as pd
 from scipy.stats import wilcoxon
@@ -25,9 +19,10 @@ class GNView:
     def __init__(self, gn_kv, m1: Space, m2: Space, p2_vocab):
         self.gn_kv = gn_kv
         p2 = set(p2_vocab)
-        gn_all = Space.from_gn(gn_kv, m1.words, gn_key)          # M1 vocab ∩ GN
+        gn_all = Space.from_gn(gn_kv, m1.words, gn_key)          # M1 words that GN knows
         cand = [w for w in gn_all.words if w in p2]
         self.cand = cand
+        self.gn_all = gn_all                     # all M1 words GN knows (literal reading of 2.6)
         self.gn = gn_all.restrict(cand)
         self.m1 = m1.restrict(cand)
         self.m2_cand = m2.restrict(cand)
@@ -60,10 +55,17 @@ class GNView:
             g = self._gn_neighbours(w, key, k)
             a = self.m1.nearest_words(self.m1_full[w], k, exclude=[w])
             b = self.m2_cand.nearest_words(self.m2_full[w], k, exclude=[w])
-            lists[w] = {"GN": g, "M1": a, "M2": b}
+            # unfiltered version: GN over all of M1's vocabulary it can look up, M1 and M2
+            # over their own full vocabularies
+            g_all = self.gn_all.nearest_words(self.gn_kv[key], k, exclude=[w])
+            a_all = self.m1_full.nearest_words(self.m1_full[w], k, exclude=[w])
+            b_all = self.m2_full.nearest_words(self.m2_full[w], k, exclude=[w])
+            lists[w] = {"GN": g, "M1": a, "M2": b, "GN (all M1 vocab)": g_all}
             rows.append({"word": w, "GN key": key,
                          "NN@10(GN,M1)": nn_overlap(g, a), "NN@10(GN,M2)": nn_overlap(g, b),
-                         "NN@10(M1,M2)": nn_overlap(a, b)})
+                         "NN@10(M1,M2)": nn_overlap(a, b),
+                         "NN@10(GN,M1) unfiltered": nn_overlap(g_all, a_all),
+                         "NN@10(GN,M2) unfiltered": nn_overlap(g_all, b_all)})
         df = pd.DataFrame(rows).set_index("word")
         df["closer to"] = (df["NN@10(GN,M1)"] - df["NN@10(GN,M2)"]).map(
             lambda d: "P1 (M1)" if d > 0 else "P2 (M2)" if d < 0 else "tie")
@@ -85,6 +87,8 @@ class GNView:
                          "mean NN@10(GN,M1)": g["NN@10(GN,M1)"].mean(),
                          "mean NN@10(GN,M2)": g["NN@10(GN,M2)"].mean(),
                          "mean NN@10(M1,M2)": g["NN@10(M1,M2)"].mean(),
+                         "mean NN@10(GN,M1) unfiltered": g["NN@10(GN,M1) unfiltered"].mean(),
+                         "mean NN@10(GN,M2) unfiltered": g["NN@10(GN,M2) unfiltered"].mean(),
                          "#closer to M1": int((diff > 0).sum()),
                          "#closer to M2": int((diff < 0).sum()),
                          "#ties": int((diff == 0).sum()),

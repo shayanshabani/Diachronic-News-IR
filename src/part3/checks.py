@@ -1,8 +1,8 @@
 """
-Part 3 - Correctness checks of the vectorised implementations against direct,
-loop-based computations of the formulas (reported in the Part 3 report).
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3: sanity checks of the vectorised code against simple loops over the
+formulas (BM25 scores, document embeddings, QE terms).
 """
 import math
 from collections import Counter

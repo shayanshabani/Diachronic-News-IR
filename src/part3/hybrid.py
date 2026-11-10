@@ -1,20 +1,10 @@
 """
-Part 3.4 - Hybrid retrieval: BM25 + dense.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Candidates D_q = BM25 top-100  ∪  dense top-100. Both scores are computed for
-every candidate (exactly: each candidate's full BM25 and cosine score, not only
-for the candidates a ranker retrieved itself). Then
-
-  (a) linear fusion:  S = alpha * s^_bm25 + (1 - alpha) * s^_emb,   alpha in {0, 0.1, ..., 1}
-      with min-max normalisation over D_q (Appendix B; s^ = 0 if all candidates
-      have the same score, e.g. the dense score of a query without embedding);
-  (b) RRF:            S = sum_r 1 / (60 + rank_r(d)),  r in {bm25, emb}, a ranker
-      contributing nothing for a document outside its own top 100.
-
-Ties are broken by the BM25 score, then the dense score, then the document
-index, so a query without embedding falls back exactly to the BM25 ranking.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3.4: fusion of BM25 and dense. Candidates = BM25 top 100 + dense top 100,
+both scores computed for every candidate. Linear fusion with min-max
+normalisation over the candidates (alpha = 0, 0.1, ..., 1) and RRF with k = 60.
+Ties are broken by the BM25 score, so queries without embedding fall back to BM25.
 """
 import numpy as np
 

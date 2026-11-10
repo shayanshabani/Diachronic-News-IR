@@ -1,39 +1,12 @@
 """
-Bonus - A query-dependent fusion weight alpha(q) for the linear hybrid.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Instead of one global alpha, alpha is predicted per query from features that are
-available at query time (no relevance information):
-
-  pre-retrieval  : number of query terms, mean / max idf of the terms, fraction
-                   of query terms the embedding model does not know;
-  BM25 list      : top-1 score per query term, relative gap (s1 - s10) / s1,
-                   fraction of the 100 slots filled (documents with score > 0);
-  dense list     : top-1 cosine, gap s1 - s10;
-  agreement      : overlap of the BM25 and dense top-10 and top-100 lists.
-
-Two formulations, both trained on the P1 known-item queries ("tune on the
-past"), applied unchanged to KI2, and 5-fold cross-fitted on KI1 itself (a
-query's alpha never comes from a model trained on that query):
-
-  "regress alpha" (first attempt, kept as a documented negative result):
-      target = mean of the alphas that maximise the query's RR@10 (queries where
-      every alpha ties are skipped); standardised features + RidgeCV; the
-      prediction is clipped to [0, 1] and rounded to the grid.
-  "select alpha" (runs qdep-<M> with delta = 0, qdep-margin-<M> with the CV delta):
-      one RidgeCV per alpha predicts the query's RR@10 at that alpha. A query
-      keeps the globally best training alpha (alpha*) unless another alpha has a
-      predicted RR@10 higher by more than a margin delta; then it gets the alpha
-      with the highest prediction. delta guards against the "winner's curse" of
-      taking the arg max of 11 noisy predictions; it is chosen from
-      {0, 0.01, 0.02, 0.05, 0.1, 0.2, inf} by maximising the 5-fold cross-fitted
-      MRR@10 on KI1 (delta = inf is exactly the fixed-alpha hybrid).
-
-The query's ranking is then the stored linear-hybrid ranking for its alpha.
-
-Only known-item queries are used: the 32 topic queries are too few to fit
-anything and are almost all one-word queries with near-constant features.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Bonus: a query-dependent fusion weight alpha(q).
+Features that are available at query time (query length, idf, OOV rate, shape
+of the BM25 and dense score lists, overlap of the two lists) are used to choose
+alpha per query. Trained on KI1 and applied to KI2 (cross-fitted on KI1).
+Three versions were tried: regressing alpha directly, choosing the alpha with
+the best predicted RR@10, and the same with a margin delta tuned by CV.
 """
 import numpy as np
 import pandas as pd

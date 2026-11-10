@@ -1,13 +1,7 @@
 """
-Driver for the phrase-detection bonus.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-    python src/main.py phrases [--retrain]
-
-Learns the phraser, writes the phrased corpora, trains M1p / M2p (skipped if
-they exist) and produces the phrase runs for Part 4 (data/runs/*_phrases.parquet).
-Tables go to results/phrases/.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Driver for the phrase bonus (python src/main.py phrases).
 """
 import json
 

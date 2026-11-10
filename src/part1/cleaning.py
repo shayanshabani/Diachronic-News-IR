@@ -1,13 +1,9 @@
 """
-Part 1.2 - Cleaning (Appendix A.1). The three rules are applied EXACTLY in the
-order prescribed, each time keeping the first occurrence in the original file
-order:
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-  (a) drop articles whose text has fewer than 10 whitespace-separated tokens;
-  (b) drop articles whose text duplicates an earlier one;
-  (c) drop articles whose web_url duplicates an earlier one.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 1.2: the three cleaning rules, in the order of the assignment:
+short texts (< 10 tokens), duplicate texts, duplicate URLs. The first
+occurrence in the original row order is kept.
 """
 import pandas as pd
 

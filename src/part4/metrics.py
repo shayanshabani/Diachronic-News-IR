@@ -1,19 +1,9 @@
 """
-Part 4.1 - Evaluation metrics, implemented from the definitions of Appendix B.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Let rel_i(q) in {0,1} be the relevance of the document at rank i, R_q the number
-of relevant documents of q and P@k(q) = (1/k) sum_{i<=k} rel_i(q).
-
-  AP@k(q)  = 1 / min(R_q, k) * sum_{i<=k} P@i(q) rel_i(q)     (NOT / #relevant retrieved)
-  MAP@k    = mean of AP@k
-  known item (R_q = 1, target at rank r):
-  RR@10(q) = 1/r if r <= 10 else 0;  MRR@10 = mean;  Success@k = fraction with r <= k;
-  Recall@100 = Success@100.
-
-Every query of the test set is averaged in: a query for which a run retrieves
-nothing scores 0 on every metric.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4.1: MRR@10, Success@1/10, Recall@100 for known-item queries and P@10,
+P@100, MAP@100 for topics, following Appendix B. Note that AP@100 divides by
+min(R, 100). A query with an empty result list scores 0.
 """
 import numpy as np
 import pandas as pd
@@ -30,7 +20,7 @@ def load_qrels(test_set: str) -> pd.DataFrame:
 
 def evaluate(runs: pd.DataFrame, qrels: pd.DataFrame, qids: list, kind: str) -> pd.DataFrame:
     """Per-query metrics of every run in `runs` (columns run, qid, docno, rank).
-    Returns a DataFrame indexed by (run, qid) covering ALL qids of the test set."""
+    Returns a DataFrame indexed by (run, qid) covering all qids of the test set."""
     df = runs[["run", "qid", "docno", "rank"]].copy()
     df["qid"] = df["qid"].astype(str)
     rel = set(zip(qrels["qid"], qrels["docno"]))

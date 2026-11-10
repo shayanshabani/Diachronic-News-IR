@@ -1,15 +1,8 @@
 """
-Part 1.4 - Split into periods and write the Word2Vec training corpora.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-  P1: 2005 <= year <= 2014  -> data/corpora/corpus_P1.txt
-  P2: 2015 <= year <= 2025  -> data/corpora/corpus_P2.txt
-
-One preprocessed article per line (tokens separated by single spaces, stop words
-kept), which is the format gensim's `corpus_file=` training expects. ALL cleaned
-articles of a period are used (no down-sampling). Articles are written in the
-cleaned file order.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 1.4: write corpus_P1.txt and corpus_P2.txt, one tokenised article per
+line (stop words kept), using all cleaned articles of each period.
 """
 import pandas as pd
 

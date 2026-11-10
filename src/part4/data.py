@@ -1,9 +1,8 @@
 """
-Part 4 - Access to the runs of Part 3 (and of the phrase bonus) and to their
-per-query metrics, cached in data/eval/<test set>.parquet (recomputed when a run
-file is newer than the cache).
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4: load the runs of Part 3 (and the phrase runs if they exist) and keep
+their per-query metrics in data/eval/ so they are computed only once.
 """
 from dataclasses import dataclass, field
 

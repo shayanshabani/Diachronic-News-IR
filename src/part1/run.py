@@ -1,12 +1,7 @@
 """
-Part 1 driver: runs 1.1 -> 1.5 in order and writes every number, table and figure
-needed by the report to results/part1/.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
-
-Run from the repository root:   python src/main.py part1
-Runtime on an Apple M1 Pro (8 cores, 16 GB): ~3-4 min (first run +1 min to
-convert the HDF5 file to Parquet).
+Part 1 driver: runs 1.1 to 1.5 and writes everything to results/part1/.
 """
 import json
 

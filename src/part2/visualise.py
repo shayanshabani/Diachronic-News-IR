@@ -1,17 +1,9 @@
 """
-Part 2.7 - Visualising drift, plus a summary scatter of the drift measures.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-For a word w: its M1 vector, its M2 vector, its 8 nearest neighbours in M1 (with
-their M1 vectors) and in M2 (with their M2 vectors), projected to 2-D with PCA
-fitted on exactly these vectors, and an arrow from M1[w] to M2[w].
-
-Projection choice: PCA (justified in the report). It is linear, so the relative
-position of the two copies of w and their neighbourhoods is preserved up to the
-discarded dimensions, the arrow is a true projection of M2[w] - M1[w], and the
-result is deterministic. t-SNE on ~18 points is ill-posed (perplexity must be
-tiny), distorts distances and is random-seed dependent.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 2.7: PCA plots of drifted words (M1 and M2 vector of the word, the 8
+nearest neighbours in each model, arrow from old to new position), and the
+cos_cont vs cos_align scatter plot. PCA is fitted on the points of each panel.
 """
 import matplotlib
 
@@ -99,7 +91,7 @@ def drift_panel(ax, word, m1, m2, n1, n2):
     _place_labels(ax, items)
 
 
-def drift_figure(words, m1, m2, nbrs1, nbrs2, path, fig_no: int = 2):
+def drift_figure(words, m1, m2, nbrs1, nbrs2, path):
     """2x2 grid of drift plots (one per word)."""
     fig, axes = plt.subplots(2, 2, figsize=(13, 11))
     for ax, w in zip(axes.flat, words):
@@ -108,16 +100,14 @@ def drift_figure(words, m1, m2, nbrs1, nbrs2, path, fig_no: int = 2):
         plt.Line2D([], [], marker="o", ls="", color=C_P1, markersize=8, label="M1 vector (P1, 2005-2014)"),
         plt.Line2D([], [], marker="s", ls="", color=C_P2, markersize=8, label="M2 vector (P2, 2015-2025)"),
     ]
-    fig.suptitle(f"Figure {fig_no}. Semantic drift: each word and its 8 nearest neighbours in M1 and M2 "
-                 "(PCA fitted per panel)", fontsize=12, color=INK, y=0.99)
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.965), ncol=2,
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.995), ncol=2,
                frameon=False, fontsize=10)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.tight_layout(rect=(0, 0, 1, 0.965))
     fig.savefig(path, dpi=160)
     plt.close(fig)
 
 
-def measures_scatter(targets, background, path, fig_no: int = 3):
+def measures_scatter(targets, background, path):
     """cos_cont vs cos_align: target words over a background sample of ordinary
     words; marker size = NN@10."""
     fig, ax = plt.subplots(figsize=(10, 8))
@@ -132,7 +122,6 @@ def measures_scatter(targets, background, path, fig_no: int = 3):
         items += [(r["cos_cont"], r["cos_align"], w, {}) for w, r in d.iterrows()]
     ax.set_xlabel("cos_cont = cos(M1[w], M2[w])   (lower = more drift)", color=INK2)
     ax.set_ylabel("cos_align = cos(M1[w], M2s[w] R)   (lower = more drift)", color=INK2)
-    ax.set_title(f"Figure {fig_no}. Two drift measures for the target words", loc="left", color=INK)
     ax.legend(frameon=False, fontsize=9, loc="upper left")
     _style(ax)
     _place_labels(ax, items)

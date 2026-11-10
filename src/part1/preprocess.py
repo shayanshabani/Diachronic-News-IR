@@ -1,13 +1,8 @@
 """
-Part 1.3 - Apply the tokenisation pipeline (src/preprocessing.py) to the cleaned
-articles and produce what the report needs:
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-  * the tokenised articles (column `tokens`, a space-joined string) cached in
-    data/articles_clean.parquet so later parts never re-tokenise;
-  * two before/after examples;
-  * number of tokens and distinct tokens per period (with and without stop words).
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 1.3: run the tokeniser on all cleaned articles, pick the before/after
+examples and count tokens per period.
 """
 from collections import Counter
 

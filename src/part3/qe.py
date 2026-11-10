@@ -1,21 +1,10 @@
 """
-Part 3.3 - Embedding-based query expansion (QE) with weighted BM25.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-For a query q:
-  c      = centroid of the unit vectors of q's in-vocabulary terms (distinct terms)
-  E_m(q) = the m words with the highest cos(v_e, c), searched ONLY among the
-           collection vocabulary (terms of the BM25 index the model knows; for GN
-           through the lookup rule of 2.4, which also handles GN's capitalised
-           entries and keeps its phrases out), excluding q's own words.
-  q'     = original terms with weight 1  +  each e in E_m(q) with weight lambda * cos(v_e, c)
-  s(q', d) = sum_{t in q'} w_t BM25(t, d)
-
-The top-20 neighbours are computed once per query; the expansions for m = 5 and
-10 are their prefixes (same centroid, same order), so the (m, lambda) grid costs
-one neighbour search. A query with no in-vocabulary term is not expanded (plain
-BM25).
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3.3: query expansion. The centroid of the (unit) vectors of the query
+words is compared with all collection words the model knows, the m closest
+(not query words) are added with weight lambda * cos, and the expanded query is
+scored with weighted BM25. The top 20 are found once; m = 5 and 10 are prefixes.
 """
 import numpy as np
 
@@ -28,7 +17,7 @@ class Expander:
         self.wv, self.bm25 = wv, bm25
         rows = np.array([wv.index(t) for t in bm25.terms])
         keep = np.flatnonzero(rows >= 0)
-        self.cand_terms = bm25.terms[keep]                      # collection vocab ∩ model
+        self.cand_terms = bm25.terms[keep]                      # collection words the model knows
         self.C = unit(wv.vectors(rows[keep]))                   # their unit vectors
 
     def expand(self, queries_tokens, m: int = max(QE_M)) -> list:

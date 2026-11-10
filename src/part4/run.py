@@ -1,13 +1,8 @@
 """
-Driver for Part 4 - Evaluation and analysis.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-    python src/main.py part4
-
-Needs the runs of Part 3 (and, if available, of the phrase bonus). Writes the
-tables / figures of the Part 4 report to results/part4/, per-query metrics to
-data/eval/, and a TREC run file for every run of the 4.2 tables to runs/.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4 driver (python src/main.py part4). Writes the tables and figures to
+results/part4/ and a TREC file for every run of the 4.2 tables to runs/.
 """
 import json
 
@@ -119,7 +114,7 @@ def run() -> None:
     save_table(_strip(tuned).set_index(["query type", "method", "model"]), OUT, "tuning")
     save_table(tuning.grid_table(tuned, "QE"), OUT, "tuning_grid_qe")
     save_table(tuning.grid_table(tuned, "Linear hybrid"), OUT, "tuning_grid_alpha")
-    tuning.alpha_plot(tuned, OUT / "alpha_curves.png", fig_no=4)
+    tuning.alpha_plot(tuned, OUT / "alpha_curves.png")
 
     def sel(kind, method, model):
         t = tuned[(tuned["query type"] == kind) & (tuned["method"] == method) & (tuned["model"] == model)]
@@ -189,7 +184,7 @@ def run() -> None:
         years[ts] = temporal.per_year(data[ts], {"BM25": "bm25", "Dense M1": "dense-M1", "Dense M2": "dense-M2",
                                                 "Dense M2s": "dense-M2s", "Dense GN": "dense-GN"})
         save_table(years[ts], OUT, f"per_year_{ts}")
-    temporal.per_year_plot(years, OUT / "per_year.png", fig_no=5)
+    temporal.per_year_plot(years, OUT / "per_year.png")
 
     # ------------------------------------------------------------ 4.5 per query
     log("=== 4.5 Per-query analysis ===")
@@ -204,7 +199,7 @@ def run() -> None:
     summary["4.5a queries with a new word"] = na["n_subset"]
 
     m1s, m2s = Space.from_kv(wv["M1"].kv), Space.from_kv(wv["M2"].kv)
-    top = analysis.top_drifted_words(10)
+    top = {"top-10": analysis.top_drifted_words(10), "top-20": analysis.top_drifted_words(20)}
     summary["4.5b top drifted words"] = top
     for ts in ("KI2", "KI1"):
         dr = analysis.drift_analysis(data[ts], m1s, m2s, top)

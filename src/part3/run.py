@@ -1,22 +1,9 @@
 """
-Driver for Part 3 - Retrieval models.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-    python src/main.py part3
-
-For each collection C_k: build the BM25 and TF-IDF indexes and, per embedding
-model, the dense document matrix (tf-idf and SIF weighting) and the QE
-candidate matrix; run every model on every test set of that collection:
-
-    tfidf, bm25                                   3.1
-    dense-<M>, dense-sif-<M>     M in M1 M2 M2s GN 3.2
-    qe-<M>-m<m>-l<lambda>        M in M1 M2 GN M2s 3.3 (m in 5/10/20, lambda in 0.5/1.0)
-    hyb-<M>-a<alpha>, rrf-<M>    M in M1 M2 GN M2s 3.4 (alpha in 0, 0.1, ..., 1)
-
-All runs (top 100 per query) go to data/runs/<test set>.parquet for Part 4; the
-untuned runs are also exported in TREC format to runs/<test set>/. Tables
-(OOV, expansions, efficiency, checks) go to results/part3/.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3 driver (python src/main.py part3): builds the indexes of both
+collections, produces all runs for the four test sets, and measures the
+indexing time, memory and query latency.
 """
 import gc
 import json

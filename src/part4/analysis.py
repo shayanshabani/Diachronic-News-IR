@@ -1,12 +1,11 @@
 """
-Part 4.5 - Per-query analysis.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-(a) KI2 queries with a word that M1 does not know but M2 does: M1 vs M2 dense.
-(b) Link to Part 2: do queries with drifted words behave differently?
-(c) Per-topic MAP@100 on C2 for BM25, QE-M1, QE-M2, with the expansion terms.
-(d) Known-item queries where the hybrid beats / loses to BM25.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4.5: per-query analysis.
+(a) KI2 queries with words M1 does not know but M2 does
+(b) queries with drifted words (link to Part 2)
+(c) per-topic MAP@100 on C2 with the expansion terms
+(d) examples where the hybrid wins or loses against BM25
 """
 import numpy as np
 import pandas as pd
@@ -50,11 +49,12 @@ def new_word_analysis(d, m1_vocab, m2_vocab, run_m1="dense-M1", run_m2="dense-M2
 # ---------------------------------------------------------------------------
 # (b) drift
 # ---------------------------------------------------------------------------
-def drift_analysis(d, m1_space, m2_space, top_drifted: list, run_m1="dense-M1",
+def drift_analysis(d, m1_space, m2_space, word_lists: dict, run_m1="dense-M1",
                    run_m2="dense-M2") -> dict:
     """Per query: the largest drift (1 - cos_cont) among its words known to both
-    models; groups by (i) containing one of Part 2's most drifted words and
-    (ii) quartiles of that query drift."""
+    models. Groups: (i) queries with one of Part 2's most drifted words, for each
+    list in word_lists (e.g. top-10 and top-20), and (ii) quartiles of the
+    query drift."""
     drift = {}
     for q, toks in zip(d.queries.qids, d.queries.tokens):
         cs = [float(m1_space[t] @ m2_space[t]) for t in toks if t in m1_space and t in m2_space]
@@ -62,11 +62,17 @@ def drift_analysis(d, m1_space, m2_space, top_drifted: list, run_m1="dense-M1",
     drift = pd.Series(drift)
     delta = d.scores(run_m2, "MRR@10") - d.scores(run_m1, "MRR@10")
     bm = d.scores("bm25", "MRR@10")
-    has_top = pd.Series({q: any(t in top_drifted for t in toks)
-                         for q, toks in zip(d.queries.qids, d.queries.tokens)})
+    def contains(words):
+        return pd.Series({q: any(t in words for t in toks)
+                          for q, toks in zip(d.queries.qids, d.queries.tokens)})
+    groups = []
+    for label, words in word_lists.items():
+        m = contains(words)
+        groups += [(f"contains a {label} drifted word (Part 2)", m), (f"no {label} drifted word", ~m)]
+    top_drifted = set().union(*word_lists.values())
+    has_top = contains(top_drifted)
     rows = []
-    for name, mask in (("contains a top-drifted word (Part 2)", has_top),
-                       ("all other queries", ~has_top)):
+    for name, mask in groups:
         qs = mask[mask].index
         rows.append({"group": name, "n": len(qs), "BM25 MRR@10": bm[qs].mean(),
                      "Dense M1": d.scores(run_m1, "MRR@10")[qs].mean(),

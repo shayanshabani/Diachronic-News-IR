@@ -1,15 +1,12 @@
 """
-CS533 Assignment 1 - Word Embeddings, Semantic Drift, and Retrieval Across Two
-Decades of News.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
-
-Entry point. Run from the repository root, e.g.
+Entry point. Run from the repo root:
 
     python src/main.py part1
     python src/main.py part2 [--retrain]
     python src/main.py part3
-    python src/main.py phrases [--retrain]     (bonus: phrase detection)
+    python src/main.py phrases [--retrain]   (bonus)
     python src/main.py part4
 """
 import argparse

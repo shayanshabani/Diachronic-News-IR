@@ -1,0 +1,1475 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[margin=20mm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,graphicx}
+\usepackage{booktabs,float,caption,subcaption}
+\usepackage{longtable,array}
+\usepackage{adjustbox}
+% Keep every numbered float in source order.  Fixed floats are moved as a
+% complete unit to the next page when the remaining space is insufficient.
+% Bound the contents, leaving room for captions and float spacing.
+\usepackage{xcolor,listings}
+\usepackage{fancyhdr,lastpage}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+% Permit extra interword stretch only when necessary to avoid margin overflow.
+\setlength{\emergencystretch}{3em}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{9pt}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\captionsetup[subfigure]{font=small,skip=3pt}
+\definecolor{codebg}{gray}{0.97}
+\definecolor{codecomment}{rgb}{0.2,0.4,0.25}
+\lstset{language=Python,basicstyle=\fontsize{7.5}{8.6}\selectfont\ttfamily,
+ columns=fullflexible,keepspaces=true,breaklines=true,breakatwhitespace=false,
+ showstringspaces=false,numbers=left,numberstyle=\tiny\color{gray},numbersep=7pt,
+ backgroundcolor=\color{codebg},commentstyle=\color{codecomment},
+ keywordstyle=\bfseries,frame=single,rulecolor=\color{black!15},
+ xleftmargin=12pt,framexleftmargin=4pt,aboveskip=7pt,belowskip=7pt,
+ captionpos=b,tabsize=4}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\small Page \thepage\ of \pageref{LastPage}}
+\fancyfoot[R]{\small CS533 -- Assignment 1}
+\newcommand{\coscont}{\cos_{\mathrm{cont}}}
+\newcommand{\cosalign}{\cos_{\mathrm{align}}}
+\newcommand{\sigup}{$^{\blacktriangle}$}
+\newcommand{\sigdown}{$^{\blacktriangledown}$}
+\begin{document}
+\thispagestyle{fancy}
+\begin{center}
+{\large\bfseries Bilkent University}\\[3pt]
+{CS 533 --- Information Retrieval Systems \quad | \quad Fall 2026--27}\\[7pt]
+{\LARGE\bfseries Assignment 1}\\[4pt]
+{\large Word Embeddings, Semantic Drift, and Retrieval Across Two Decades of News}\\[7pt]
+Mohammadshayan Shabani \quad | \quad 22601496\\[2pt]
+\href{mailto:m.shabani@bilkent.edu.tr}{\texttt{m.shabani@bilkent.edu.tr}}
+\end{center}
+\vspace{2pt}\hrule\vspace{6pt}
+
+\section*{Overview}
+
+In this assignment I work with the 1M-News dataset (about one million NYT articles from 2005 to 2025), split into $P_1$ = 2005--2014 and $P_2$ = 2015--2025. I clean the data and rebuild the time-split test collection (Part~1), train Word2Vec models on the two periods and measure which words changed meaning (Part~2), implement lexical, dense, query-expansion and hybrid retrievers (Part~3), and evaluate them on both periods with significance tests (Part~4). Section~\ref{sec:bonus} describes the four bonus items, which are all implemented.
+
+Everything was run on my laptop: an Apple M1 Pro (8 cores: 6 performance + 2 efficiency), 16\,GB RAM, macOS, Python 3.12 and gensim 4.4. The code is in \texttt{src/} and is run part by part with \texttt{python src/main.py part1|part2|part3|phrases|part4}; the README lists the run times (about 1.5\,min for Part~1, 14\,min the first time for Part~2 because of training, 2.5\,min for Part~3, 11\,min for the phrase bonus and 1.5\,min for Part~4). All numbers in this report come from these scripts. The TREC run files of every run in the Part~4 tables are in \texttt{runs/}.
+
+% =====================================================================
+\section{Data preparation and test collection}
+% =====================================================================
+
+\subsection{Loading and describing the data}
+
+I read the HDF5 file once with \texttt{pandas.read\_hdf} (about 80\,s) and cache it as Parquet, which then loads in under a second. The data has \textbf{1,007,004 articles} between 2005-01-01 and 2025-05-07. One thing I noticed early is that the \texttt{\_id} index is not unique (10 ids appear twice), so I keep the original row order as a positional index. This order is what ``earlier'' means in the cleaning rules. The year of an article is \texttt{pub\_date.dt.year} on the UTC timestamp, as Appendix~A.1 says. Table~\ref{tab:yearcat} gives the year $\times$ category counts and Table~\ref{tab:periodcat} the counts per period.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{Raw article counts per year and category.}
+\label{tab:yearcat}
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Year & Business \& Econ. & Culture \& Arts & Health & International & Lifestyle & Other & Politics & Sports & Tech \& Sci. & Total \\
+\midrule
+2005 & 15,841 & 11,800 & 1,418 & 25,981 & 4,048 & 289 & 10,949 & 7,138 & 2,029 & 79,493 \\
+2006 & 26,969 & 16,321 & 1,868 & 32,215 & 4,999 & 854 & 14,688 & 11,946 & 3,602 & 113,462 \\
+2007 & 18,128 & 9,577 & 996 & 15,592 & 4,071 & 1,179 & 11,612 & 9,040 & 3,811 & 74,006 \\
+2008 & 13,245 & 6,510 & 1,054 & 9,707 & 3,332 & 706 & 10,292 & 7,721 & 2,880 & 55,447 \\
+2009 & 1,283 & 1,609 & 270 & 1,556 & 806 & 81 & 694 & 750 & 405 & 7,454 \\
+2010 & 5,333 & 6,060 & 828 & 6,440 & 1,661 & 260 & 3,122 & 3,783 & 1,501 & 28,988 \\
+2011 & 6,382 & 7,285 & 924 & 7,253 & 1,894 & 1,061 & 6,553 & 5,253 & 3,594 & 40,199 \\
+2012 & 11,431 & 12,955 & 1,409 & 14,210 & 3,246 & 2,068 & 12,924 & 10,485 & 7,481 & 76,209 \\
+2013 & 9,539 & 10,675 & 1,176 & 12,013 & 3,096 & 1,924 & 8,697 & 6,802 & 4,736 & 58,658 \\
+2014 & 11,216 & 11,724 & 1,126 & 12,862 & 3,953 & 1,544 & 9,778 & 5,565 & 4,024 & 61,792 \\
+2015 & 7,989 & 11,586 & 1,018 & 11,575 & 3,153 & 813 & 10,007 & 5,183 & 3,604 & 54,928 \\
+2016 & 6,472 & 10,067 & 1,325 & 9,596 & 2,567 & 655 & 8,192 & 4,529 & 3,379 & 46,782 \\
+2017 & 5,567 & 9,920 & 1,391 & 8,521 & 2,268 & 516 & 5,704 & 3,463 & 3,127 & 40,477 \\
+2018 & 4,711 & 9,688 & 1,688 & 7,859 & 2,368 & 572 & 6,180 & 3,082 & 2,730 & 38,878 \\
+2019 & 4,218 & 9,162 & 1,917 & 6,957 & 2,337 & 554 & 7,248 & 2,830 & 2,386 & 37,609 \\
+2020 & 4,840 & 7,672 & 2,366 & 6,573 & 2,179 & 541 & 9,389 & 2,427 & 3,526 & 39,513 \\
+2021 & 4,781 & 6,922 & 2,114 & 7,525 & 1,642 & 693 & 7,819 & 3,129 & 2,712 & 37,337 \\
+2022 & 4,399 & 6,497 & 1,921 & 7,636 & 1,664 & 967 & 6,286 & 2,820 & 2,391 & 34,581 \\
+2023 & 3,865 & 6,597 & 2,080 & 7,058 & 1,216 & 1,315 & 6,378 & 1,449 & 2,214 & 32,172 \\
+2024 & 3,797 & 7,203 & 2,641 & 8,024 & 1,249 & 1,567 & 8,783 & 87 & 2,400 & 35,751 \\
+2025 & 1,525 & 2,476 & 988 & 2,789 & 428 & 523 & 3,567 & 29 & 943 & 13,268 \\ \midrule
+Total & 171,531 & 182,306 & 30,518 & 221,942 & 52,177 & 18,682 & 168,862 & 97,511 & 63,475 & 1,007,004 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Articles per category in each period, before and after cleaning.}
+\label{tab:periodcat}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrr}
+\toprule
+Category & $P_1$ raw & $P_2$ raw & $P_1$ cleaned & $P_2$ cleaned & $P_1$ share & $P_2$ share \\
+\midrule
+Business \& Economy & 119,367 & 52,164 & 112,719 & 51,842 & 20.0\% & 12.7\% \\
+Culture, Arts \& Lifestyle & 94,516 & 87,790 & 91,093 & 86,368 & 16.2\% & 21.2\% \\
+Health \& Wellbeing & 11,069 & 19,449 & 10,670 & 19,443 & 1.9\% & 4.8\% \\
+International News & 137,829 & 84,113 & 126,254 & 84,085 & 22.4\% & 20.7\% \\
+Lifestyle \& Leisure & 31,106 & 21,071 & 29,067 & 20,747 & 5.2\% & 5.1\% \\
+Other & 9,966 & 8,716 & 9,894 & 6,697 & 1.8\% & 1.6\% \\
+Politics \& Government & 89,309 & 79,553 & 84,715 & 79,464 & 15.0\% & 19.5\% \\
+Sports \& Athletics & 68,483 & 29,028 & 66,950 & 29,016 & 11.9\% & 7.1\% \\
+Tech, Science \& Education & 34,063 & 29,412 & 32,374 & 29,322 & 5.7\% & 7.2\% \\
+\midrule
+Total & 595,708 & 411,296 & 563,736 & 406,984 & 100\% & 100\% \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth,height=0.78\textheight,keepaspectratio]{figures/clean_monthly_counts.png}
+\caption{Cleaned articles per month: (a) all categories, (b) Sports \& Athletics. The dashed line is the $P_1$/$P_2$ boundary.}
+\label{fig:monthly}
+\end{figure}
+
+\paragraph{Anomalies.} The yearly totals look strange in a few places, and counting articles per month (Figure~\ref{fig:monthly}) explains most of them:
+\begin{enumerate}
+\item \textbf{2009 is almost empty} (7,454 articles against 55--76K in neighbouring years). There are 24 calendar months with zero articles: Aug--Nov 2008, Jan--Oct 2009, Sep 2010--Jun 2011 (except Feb 2011) and Dec 2013. So 2009 only has November and December. The NYT obviously kept publishing, so these are gaps in how the dataset was collected, not a real drop. This also means $P_1$ is not uniform in time, and per-year results around 2008--2011 should not be read as trends.
+\item \textbf{2025 is a partial year} (13,268 articles): the data stop on 2025-05-07. The monthly rate is normal (3,113 articles/month in Jan--Apr 2025 vs.\ 2,931 in 2024).
+\item \textbf{Sports \& Athletics collapses after September 2023} (87 articles in 2024, 29 in 2025) while the other categories stay flat. This is an editorial change: in July 2023 the NYT closed its sports desk and moved sports coverage to \emph{The Athletic}, whose articles are not in the dataset (no URL contains \texttt{nytimes.com/athletic/}). As a result the sports topics have almost no 2024--25 documents in $C_2$.
+\item \textbf{2006 is about twice as large as its neighbours} (113,462). From May to December 2006 the monthly volume jumps from about 5K to 10K for all categories at once, so it looks like a change in what the source archive contains for those months.
+\end{enumerate}
+Besides these, some trends are real: the monthly volume slowly decreases (about 5K/month in 2005, 3K/month after 2017), Business \& Economy shrinks from 20.0\% to 12.7\% while Health doubles its share (with a peak in 2020--21 because of COVID-19), and Politics peaks in the election years 2020 and 2024. So the two periods differ not only in language but also in what is covered, which matters later.
+
+\subsection{Cleaning}
+
+I apply the three rules in the given order on the original row order, keeping the first occurrence each time (Table~\ref{tab:clean}). The final number of articles is \textbf{970,720}, which matches the check sum of Appendix~A.6 (the code asserts it). Most removed articles are very short items such as briefs and photo captions.
+
+\begin{table}[H]
+\centering\small
+\caption{Articles removed by each cleaning step.}
+\label{tab:clean}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrr}
+\toprule
+Step & Rule & Removed & Remaining \\
+\midrule
+-- & raw data & -- & 1,007,004 \\
+(a) & text has fewer than 10 whitespace tokens (\texttt{str.split()}) & 28,799 & 978,205 \\
+(b) & text is identical to an earlier text & 6,914 & 971,291 \\
+(c) & \texttt{web\_url} is identical to an earlier URL & 571 & \textbf{970,720} \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\subsection{Preprocessing}
+
+I wrote one tokeniser (\texttt{src/preprocessing.py}) and use it for the Word2Vec corpora, all indexes and all queries. Most of my decisions come from looking at how the known-item queries (URL slugs) are written, since the text has to be brought into the same form:
+\begin{itemize}
+\item \textbf{Unicode normalisation:} NFKD and removal of accents (\emph{café} $\rightarrow$ \emph{cafe}), and all apostrophe-like characters mapped to \texttt{'} (NYT text uses \emph{Trump's} while some older items use \emph{Trump's}). Slugs are plain ASCII, so folding accents also helps matching.
+\item \textbf{Lower-casing:} the queries are lower-case, so case information cannot be used anyway. The cost is that names and common words merge (\emph{Apple}/\emph{apple}, \emph{Trump}/\emph{trump}), which comes back in Part~2.
+\item \textbf{Dotted acronyms:} a regex collapses \emph{U.S.} $\rightarrow$ \emph{us}, \emph{N.B.A.} $\rightarrow$ \emph{nba}, \emph{F.B.I.} $\rightarrow$ \emph{fbi}, because the slugs write them without dots. A single initial like \emph{J. Smith} is not touched.
+\item \textbf{Possessives:} apostrophes are deleted, so \emph{trump's} $\rightarrow$ \emph{trumps} and \emph{don't} $\rightarrow$ \emph{dont}. This looks odd, but it is exactly how the slugs write them (\texttt{chinas-military}, \texttt{obamas-tax-policy}). Stripping \emph{'s} instead would make these query terms unmatchable.
+\item \textbf{Tokenisation and punctuation:} the regex \texttt{[a-z0-9]+}; everything else is a separator. Hyphens split words, just like slugs are split on hyphens. I did not use nltk or spacy because they split \emph{don't} into \emph{do n't}, which would not match the slugs.
+\item \textbf{Digits:} pure numbers are dropped (years, scores, prices). Known-item queries only contain \texttt{[a-z]+} tokens by construction, so numbers can never be matched. Tokens such as \emph{5g} or \emph{g20} are kept.
+\item \textbf{Stop words:} kept for the Word2Vec corpora (as the assignment says; gensim's \texttt{sample} already down-weights them) and removed for retrieval, using scikit-learn's list without \emph{us}, plus all one-character tokens. I took \emph{us} out of the list because after collapsing acronyms it mostly means \emph{U.S.} (in a 100K-article sample, \emph{U.S.} occurs 5,101 times vs.\ 2,513 for the pronoun).
+\item No stemming (Part~2 compares forms such as \emph{stream} and \emph{streaming}) and no phrase detection in the main pipeline (phrases are a bonus, Section~\ref{sec:bonus}).
+\end{itemize}
+
+To check the effect of the acronym and possessive rules, I measured how many content terms of the known-item queries appear in their target article under three variants of the tokeniser (Table~\ref{tab:ablation}). Without acronym collapsing only 11\% of the queries that contain an acronym are fully matched (55\% with it), and stripping \emph{'s} drops the fully matched possessive queries from 72\% to 6\%. For example, \emph{leaders spar over irans aims and us power} matches 6/6 terms with my pipeline, but loses \emph{us} without acronym collapsing and \emph{irans} with \emph{'s} stripping.
+
+\begin{table}[H]
+\centering\small
+\caption{Ablation of the acronym and possessive rules: query terms found in the target article.}
+\label{tab:ablation}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrr}
+\toprule
+Query subset & Queries & Final pipeline & No acronym collapsing & \emph{'s} stripped \\
+\midrule
+all KI1 + KI2: terms found (micro) & 2,000 & \textbf{0.856} & 0.846 & 0.844 \\
+all KI1 + KI2: all terms found & 2,000 & \textbf{60.1\%} & 56.7\% & 54.9\% \\
+with an acronym: all terms found & 97 & 54.6\% & 11.3\% & 57.7\% \\
+with a possessive: all terms found & 192 & \textbf{71.9\%} & 69.3\% & 6.3\% \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\paragraph{Before/after examples.}
+\emph{Example 1 ($P_1$):} ``Should the U.S. Get Out of Iraq? Readers respond to David Brooks's Nov. 20 column, \ldots'' becomes \texttt{should the us get out of iraq readers respond to david brookss nov column \ldots} (and without stop words \texttt{us iraq readers respond david brookss nov column \ldots}). It shows \emph{U.S.} $\rightarrow$ \emph{us}, the possessive \emph{brookss} and the dropped number.
+
+\emph{Example 2 ($P_2$):} ``\ldots a top seed in the 2020 N.C.A.A. tournament before the pandemic \ldots This year's team \ldots SAN DIEGO --- What once appeared \ldots'' becomes \texttt{\ldots a top seed in the ncaa tournament before the pandemic \ldots this years team \ldots san diego what once appeared \ldots}.
+
+Table~\ref{tab:tokens} gives the token counts per period. $P_2$ has about 36\% fewer tokens than $P_1$ (fewer and shorter articles), so the $P_2$ models are trained on less text.
+
+\begin{table}[H]
+\centering\small
+\caption{Tokens and distinct tokens per period after preprocessing.}
+\label{tab:tokens}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrr}
+\toprule
+Period & Articles & Tokens & Distinct tokens & Distinct with freq.\ $\geq 10$ & Tokens without stop words \\
+\midrule
+$P_1$ & 563,736 & 46,599,642 & 240,284 & 67,433 & 26,691,322 \\
+$P_2$ & 406,984 & 29,815,912 & 189,192 & 51,738 & 16,866,378 \\
+All & 970,720 & 76,415,554 & 311,700 & 82,107 & 43,557,700 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\subsection{Periods and training corpora}
+
+The two corpora contain one tokenised article per line with stop words kept. I used all cleaned articles without down-sampling, since my machine could train on the full data. 8 articles of $P_2$ are Korean-language editions that produce no tokens with my tokeniser, so they are not written (empty lines would be useless). Table~\ref{tab:corpora} shows the final corpora.
+
+\begin{table}[H]
+\centering\small
+\caption{The training corpora.}
+\label{tab:corpora}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrr}
+\toprule
+Corpus & Years & Articles (lines) & Tokens & Size \\
+\midrule
+\texttt{corpus\_P1.txt} & 2005--2014 & 563,736 & 46,599,642 & 262 MB \\
+\texttt{corpus\_P2.txt} & 2015--2025 & 406,976 & 29,815,912 & 168 MB \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\subsection{The time-split test collection}
+
+I implemented Appendix~A step by step (\texttt{src/part1/test\_collection.py}): URL parsing with the given regex (210,850 cleaned articles from blogs and other hosts do not match), collections defined by the 33 section paths, sorting by (\texttt{pub\_date}, \texttt{web\_url}), slug tokens and the eligibility rule, and the 1,000 eligible articles with the smallest MD5-based hash per period. I wrote my files in the official formats and compared them line by line with \texttt{nyt-tc-2026}. All nine files (topics, collections, queries and both qrels for each period) are identical including line order, so the \textbf{number of differences is 0}. (In my first version \texttt{topics.tsv} differed only because I had separated the two book paths with a comma instead of a space.) As required, all experiments use the official files.
+
+The collections have $|C_1|$ = \textbf{173,603} and $|C_2|$ = \textbf{210,664} documents, each with 1,000 known-item queries and the 32 topic queries; 95,306 articles of $C_1$ and 183,706 of $C_2$ were eligible as known items. $C_2$ is larger although $P_2$ has fewer articles, because only 30.8\% of $P_1$ articles fall under one of the Table~2 paths (many are blog posts), against 51.8\% in $P_2$.
+
+\begin{table}[H]
+\centering\small
+\caption{Documents per topic in $C_1$ and $C_2$, and the change of the topic's share in percentage points.}
+\label{tab:topics}
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrr@{\hspace{14pt}}lrrr}
+\toprule
+Topic & $C_1$ & $C_2$ & $\Delta$ share & Topic & $C_1$ & $C_2$ & $\Delta$ share \\
+\midrule
+T01 africa & 3,684 & 2,920 & $-$0.73 & T17 media & 9,593 & 5,257 & $-$3.03 \\
+T02 art & 3,996 & 6,107 & $+$0.60 & T18 middle east & 13,301 & 9,560 & $-$3.12 \\
+T03 asia & 12,242 & 13,380 & $-$0.70 & T19 movies & 3,025 & 6,282 & $+$1.24 \\
+T04 baseball & 12,414 & 5,047 & $-$4.75 & T20 music & 4,610 & 8,588 & $+$1.42 \\
+T05 basketball & 5,721 & 2,725 & $-$2.01 & T21 olympics & 1,476 & 1,782 & $+$0.00 \\
+T06 books & 3,060 & 5,998 & $+$1.09 & T22 personal finance & 994 & 1,694 & $+$0.23 \\
+T07 dance & 1,255 & 2,124 & $+$0.29 & T23 politics & 9,639 & 38,673 & $+$12.81 \\
+T08 economy & 1,170 & 3,123 & $+$0.81 & T24 real estate & 5,840 & 7,272 & $+$0.09 \\
+T09 europe & 11,193 & 20,357 & $+$3.21 & T25 science & 4,176 & 6,115 & $+$0.49 \\
+T10 fashion & 6,941 & 4,146 & $-$2.03 & T26 soccer & 2,130 & 2,316 & $-$0.13 \\
+T11 food & 4,454 & 8,210 & $+$1.33 & T27 technology & 7,053 & 7,532 & $-$0.48 \\
+T12 football & 7,043 & 2,975 & $-$2.65 & T28 television & 3,159 & 7,992 & $+$1.97 \\
+T13 golf & 2,328 & 1,110 & $-$0.81 & T29 tennis & 2,044 & 2,200 & $-$0.14 \\
+T14 health & 4,506 & 5,262 & $-$0.10 & T30 theater & 2,238 & 4,116 & $+$0.66 \\
+T15 hockey & 2,604 & 1,223 & $-$0.92 & T31 travel & 6,357 & 5,506 & $-$1.05 \\
+T16 latin america & 3,447 & 4,159 & $-$0.02 & T32 weddings & 11,910 & 6,913 & $-$3.58 \\
+\midrule
+Total & 173,603 & 210,664 & & & & & \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+The topics are very unbalanced (994 to 38,673 relevant documents), and the balance changes between the periods (Table~\ref{tab:topics}). \emph{politics} grows from 5.6\% to 18.4\% of $C_2$ (the Trump years and three elections), while the US team sports lose about two thirds of their share, in line with the Sports anomaly above. Every topic has more than 100 relevant documents, so the MAP@100 denominator $\min(R,100)$ is always 100.
+
+\begin{table}[H]
+\centering\small
+\caption{Known-item query lengths (in tokens).}
+\label{tab:qlen}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrrrr}
+\toprule
+Queries & Tokens & Mean & Std & Min & Median & Max \\
+\midrule
+KI1 & slug tokens & 7.79 & 2.05 & 3 & 8 & 16 \\
+KI1 & without stop words & 5.52 & 1.38 & 3 & 5 & 10 \\
+KI2 & slug tokens & 5.40 & 2.54 & 3 & 5 & 20 \\
+KI2 & without stop words & 4.64 & 1.53 & 3 & 4 & 11 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Five example queries per period (the five smallest hashes).}
+\label{tab:examples}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lllr}
+\toprule
+qid & query & topic & year \\
+\midrule
+KI1-0001 & injuries to key players loom over spurs thunder series & basketball & 2014 \\
+KI1-0002 & ties cut with iran institute over holocaust & middle east & 2006 \\
+KI1-0003 & athletics edge yankees as andy pettitte struggles again & baseball & 2013 \\
+KI1-0004 & internet customers and advertising sales bolster comcasts profits & media & 2011 \\
+KI1-0005 & laura osnes star of rodgers hammersteins cinderella & theater & 2013 \\
+\midrule
+KI2-0001 & brussels suspects photo & europe & 2016 \\
+KI2-0002 & israel gaza hostages dead & middle east & 2024 \\
+KI2-0003 & it took years to realize theyve always been in the same room & weddings & 2018 \\
+KI2-0004 & ennio morricone john zorn & music & 2020 \\
+KI2-0005 & anthropic ai claude chatbot & technology & 2023 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Since slugs are already lower-case and hyphen-separated, my tokeniser does not change them at all, which was the intention. Table~\ref{tab:qlen} and Table~\ref{tab:examples} already show the difference between the periods: KI1 queries read like headlines, while most KI2 queries are short keyword strings.
+
+\paragraph{Query terms in the target article.} For each query I tokenised both the query and its target and counted how many query terms occur in the target (Table~\ref{tab:coverage}). KI1 queries are better covered (0.870 vs.\ 0.838 for content terms, and 65\% vs.\ 55\% of queries fully covered).
+
+\begin{table}[H]
+\centering\small
+\caption{Fraction of query terms that occur in the target article (micro = over all terms, macro = mean over queries).}
+\label{tab:coverage}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrrr}
+\toprule
+Queries & Terms & Micro & Macro & All terms found & No term found \\
+\midrule
+KI1 & all terms & 0.883 & 0.884 & 63.5\% & 0.1\% \\
+KI1 & content terms & \textbf{0.870} & 0.877 & 65.1\% & 0.2\% \\
+KI2 & all terms & 0.854 & 0.835 & 54.5\% & 0.3\% \\
+KI2 & content terms & \textbf{0.838} & 0.832 & 55.1\% & 0.4\% \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+To understand the difference I looked at it per year (Table~\ref{tab:slugyear}). The main reason is that the way editors write slugs changed over time, and rule A.4 filters on it:
+\begin{itemize}
+\item In 2005 and early 2006 the slug \emph{is} the headline (about 92\% of eligible slugs equal the first words of the text), so these queries are almost copies of the article start, with coverage around 0.98.
+\item From mid-2006 to mid-2011 slugs look like \texttt{24speakers} or \texttt{07giants}. They have no hyphenated words, so no article from 2007--2010 is eligible and KI1 has no queries from those years.
+\item From 2011 the slug is a separate, search-oriented phrase. Until about 2016 it is long (7--8 tokens); later it becomes a short keyword string of about 4.4 tokens that rarely copies the headline.
+\end{itemize}
+36\% of KI1 queries come from 2005--06, where the slug is the headline. If I only compare 2011--2014 queries, KI1 coverage is 0.813, which is actually lower than KI2's 0.838. So KI1 is not ``easier'' because the old text is easier; it is because of the headline-copy slugs. The remaining missing terms are words the editor chose but the article does not use: in $P_2$ the most frequent are \emph{coronavirus} (the text says ``the virus'' or ``Covid''), \emph{new york}, \emph{election} and \emph{trump}; in $P_1$ it is \emph{weddings}, which wedding slugs append but the announcements never contain. Overall about 13\% (KI1) and 16\% (KI2) of query terms cannot be matched exactly. I therefore expected BM25 to be strong, KI2 to be harder, and embeddings to have a chance exactly where the vocabulary does not match.
+
+\begin{table}[H]
+\centering\small
+\caption{Content-term coverage and slug style per publication year. ``Numeric slugs'': share of slugs like \texttt{24speakers}; ``slug = headline'': share of eligible slugs equal to the start of the text (estimated on 300 articles per year).}
+\label{tab:slugyear}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrr}
+\toprule
+Year & KI queries & Coverage & Numeric slugs & Mean slug tokens & Slug = headline \\
+\midrule
+2005 & 183 & 0.985 & 1.5\% & 7.4 & 92.0\% \\
+2006 & 176 & 0.977 & 50.2\% & 3.8 & 92.3\% \\
+2007--2010 & 0 & -- & $\geq$98\% & 0.1 & -- \\
+2011 & 82 & 0.720 & 29.2\% & 5.5 & 13.3\% \\
+2012 & 198 & 0.760 & 1.6\% & 7.7 & 15.0\% \\
+2013 & 155 & 0.847 & 1.3\% & 7.6 & 40.0\% \\
+2014 & 206 & 0.879 & 1.0\% & 7.7 & 50.3\% \\
+\midrule
+2015 & 113 & 0.879 & 1.6\% & 8.1 & 57.7\% \\
+2016 & 122 & 0.882 & 0.9\% & 6.7 & 39.3\% \\
+2017 & 99 & 0.847 & 0.8\% & 5.6 & 20.7\% \\
+2018 & 107 & 0.857 & 0.8\% & 4.6 & 13.3\% \\
+2019 & 79 & 0.817 & 1.2\% & 4.3 & 14.3\% \\
+2020 & 82 & 0.774 & 1.1\% & 4.3 & 8.3\% \\
+2021 & 86 & 0.814 & 0.7\% & 4.3 & 8.0\% \\
+2022 & 92 & 0.836 & 0.5\% & 4.5 & 2.7\% \\
+2023 & 80 & 0.860 & 0.8\% & 4.4 & 5.0\% \\
+2024 & 109 & 0.791 & 1.0\% & 4.4 & 4.7\% \\
+2025 & 31 & 0.701 & 1.1\% & 4.5 & 3.7\% \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+% =====================================================================
+\section{Word embeddings and semantic drift}
+% =====================================================================
+
+All models use the prescribed settings: \texttt{vector\_size=300, window=5, sg=1, negative=5, min\_count=10, sample=1e-3, epochs=5, seed=42}, trained with \texttt{corpus\_file=} and 8 workers. Table~\ref{tab:models} summarises the four models.
+
+\begin{table}[H]
+\centering\small
+\caption{The four embedding models (training times are wall-clock times of one run on my machine).}
+\label{tab:models}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrr}
+\toprule
+Model & Trained on & Vocabulary & Words added & Training time \\
+\midrule
+$M_1$ & \texttt{corpus\_P1.txt} (46.6M tokens), random init. & 67,433 & -- & 370.5\,s (6.2\,min) \\
+$M_2$ & $M_1$ continued on \texttt{corpus\_P2.txt} (29.8M tokens) & 72,581 & +5,148 & 221.8\,s (3.7\,min) \\
+$M_{2s}$ & \texttt{corpus\_P2.txt}, random init. & 51,738 & -- & 218.7\,s (3.6\,min) \\
+GN & Google News (about 100B words, 2013), first 1M entries & 1,000,000 & -- & pretrained \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\subsection{$M_1$: training on $P_1$}
+
+$M_1$ has a vocabulary of \textbf{67,433} words and took \textbf{370.5\,s}. (The GN file was downloading in the background at the same time, so this may be a bit slower than necessary.) As the assignment says, training with several workers is not exactly reproducible. gensim 4.4 also printed many ``\texttt{Exception ignored in: ...our\_dot\_float}'' messages on my machine; I checked that all vectors are finite and that the neighbours make sense, and a small test corpus trained without them, so I treated them as harmless. As a sanity check, Table~\ref{tab:sanity} shows 8 nearest neighbours of five words.
+
+\begin{table}[H]
+\centering\small
+\caption{Sanity check: the 8 nearest neighbours in $M_1$ (cosine in brackets).}
+\label{tab:sanity}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lp{0.82\textwidth}}
+\toprule
+obama & barack (0.80), romney (0.77), obamas (0.76), mitt (0.74), mccain (0.68), bush (0.61), romneys (0.61), gingrich (0.60) \\
+iphone & ipad (0.79), iphones (0.74), 4s (0.73), ios (0.68), smartphone (0.68), android (0.67), apples (0.66), smartphones (0.65) \\
+recession & downturn (0.71), recessions (0.64), economy (0.59), contraction (0.58), downturns (0.57), slump (0.57), bottoming (0.55), slowdown (0.55) \\
+paris & bourget (0.60), french (0.57), schohajas (0.57), quai (0.57), mattiussi (0.56), tachmans (0.55), france (0.54), palais (0.54) \\
+soccer & soccers (0.61), hooligan (0.59), rugby (0.57), basketball (0.56), hockey (0.56), striker (0.55), tottenham (0.55), mls (0.55) \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+The neighbours look right for 2005--2014 news. The odd ones for \emph{paris} (\emph{schohajas}, \emph{mattiussi}) were surprising, so I searched the corpus: they are photographer names from 80 repeated ``Photos of the Moment | Paris Fashion Week'' captions. Word2Vec turns repeated boilerplate like this into very tight contexts.
+
+\subsection{$M_2$: continuing $M_1$ on $P_2$}
+
+I saved $M_1$ first and then followed the given recipe (reload, \texttt{build\_vocab(update=True)}, \texttt{train}). The vocabulary grows from 67,433 to \textbf{72,581} (\textbf{5,148 words added}) and training took \textbf{221.8\,s} (of which 6.2\,s for \texttt{build\_vocab}). An important detail is that $M_2$ keeps all words of $M_1$, including 20,843 words that occur fewer than 10 times in $P_2$ (4,439 do not occur at all). These words get almost no updates, so in $M_2$ they keep their old $P_1$ vectors. I call them ``stale'' below.
+
+\subsection{$M_{2s}$: training $P_2$ from scratch}
+
+With the same settings as $M_1$, $M_{2s}$ has \textbf{51,738} words and took \textbf{218.7\,s}. The numbers fit together: 51,738 $P_2$ words minus the 5,148 new ones gives the 46,590 words $P_2$ shares with $M_1$.
+
+\subsection{The Google News model}
+
+GN is case-sensitive and has phrases. My lookup rule for a lower-cased token $w$, used everywhere, is: try $w$, then \texttt{w.capitalize()}, then \texttt{w.upper()}. On $M_1$'s vocabulary this finds 63,922 of 67,433 words (94.8\%): 44,124 as $w$, 19,261 capitalised (names such as \emph{weiwei}) and 537 in upper case (acronyms such as \emph{nato}). Trying the lower-case form first is the natural choice, but it has a cost: for words that are both a name and a common word, GN's lower-case entry is the common word (\emph{apple} the fruit, \emph{trump} the verb, \emph{tesla} the unit). All target words exist in lower case in GN except \emph{isis} (found as \emph{Isis}). Of the words in 2.8, \emph{covid}, \emph{tiktok} and \emph{brexit} are not in GN at all, which makes sense for a model from 2013.
+
+\subsection{Measuring semantic drift}
+
+For each word I computed the three measures:
+\begin{itemize}
+\item $\coscont(w) = \cos(M_1[w], M_2[w])$, which is meaningful because $M_2$ started from $M_1$;
+\item $\cosalign(w) = \cos(M_1[w], M_{2s}[w]R)$, where $R$ is the orthogonal Procrustes solution (SciPy's \texttt{orthogonal\_procrustes}) fitted on the length-normalised vectors of the 20,000 most frequent $M_1$ words that are also in $M_{2s}$. The alignment raises the mean cosine of the anchor words from 0.110 to 0.593;
+\item NN@10$(w)$, the overlap of the 10 nearest neighbours in $M_1$ and $M_2$.
+\end{itemize}
+
+\textbf{Neighbour search.} I search $M_1$'s neighbours in $M_1$'s vocabulary and $M_2$'s neighbours only among words that occur at least 10 times in $P_2$. The reason is the stale vectors described above: since they never moved, they stay close to their $P_1$ neighbours and would make $M_2$ look artificially similar to $M_1$. For completeness I also computed the literal version over all of $M_2$'s vocabulary (column ``NN@10 all'' in Table~\ref{tab:drift}). The two agree closely (Spearman 0.89), and where they differ the unfiltered one is higher, as expected. The clearest case is \emph{river} (0.4 filtered vs.\ 0.9 unfiltered): the unfiltered neighbours in $M_2$ are rare $P_1$ river names whose vectors were never updated.
+
+\textbf{Own words.} I added ten words where I expected a change: \emph{tablet} (pill $\rightarrow$ iPad), \emph{app}, \emph{followers}, \emph{unicorn} (start-ups), \emph{surge} (the Iraq troop surge $\rightarrow$ infection surges), \emph{isis}, \emph{cell}, \emph{handle}, \emph{feed} and \emph{drone}. My first choices included \emph{crypto} and \emph{influencer}, but they occur fewer than 10 times in $P_1$ and are not in $M_1$, so I replaced them.
+
+\textbf{Ranking.} I sort the table by the mean of the three per-measure ranks, because each measure has its own weakness: NN@10 only takes 11 values, and the two cosine measures have opposite frequency biases (shown below). Using one measure alone gives almost the same top of the list.
+
+\begin{center}\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{longtable}{rllrrrrrrrr}
+\caption{Drift measures for all 49 target words, most drifted first (``cand.'' = drift candidate of Table~1, ``own'' = my own words). NN@10 all = neighbours over all of $M_2$'s vocabulary; NN@10 $M_{2s}$ = overlap of $M_1$ and $M_{2s}$ neighbours.}\label{tab:drift}\\
+\toprule
+\# & Word & Group & $\coscont$ & $\cosalign$ & NN@10 & NN@10 all & NN@10 $M_{2s}$ & Freq.\ $P_1$ & Freq.\ $P_2$ & Mean rank \\
+\midrule
+\endfirsthead
+\toprule
+\# & Word & Group & $\coscont$ & $\cosalign$ & NN@10 & NN@10 all & NN@10 $M_{2s}$ & Freq.\ $P_1$ & Freq.\ $P_2$ & Mean rank \\
+\midrule
+\endhead
+1 & zoom & cand. & 0.272 & 0.190 & 0.0 & 0.0 & 0.0 & 158 & 669 & 2.0 \\
+2 & pence & cand. & 0.311 & 0.247 & 0.0 & 0.0 & 0.0 & 287 & 1,015 & 2.7 \\
+3 & ai & cand. & 0.315 & 0.257 & 0.0 & 0.0 & 0.0 & 194 & 1,955 & 3.3 \\
+4 & distancing & cand. & 0.348 & 0.269 & 0.0 & 0.0 & 0.0 & 75 & 649 & 4.0 \\
+5 & meta & cand. & 0.349 & 0.315 & 0.0 & 0.0 & 0.0 & 99 & 500 & 4.7 \\
+6 & booster & cand. & 0.428 & 0.346 & 0.1 & 0.1 & 0.1 & 144 & 597 & 9.3 \\
+7 & variant & cand. & 0.379 & 0.376 & 0.1 & 0.1 & 0.1 & 111 & 1,552 & 9.7 \\
+8 & lockdown & cand. & 0.426 & 0.374 & 0.1 & 0.1 & 0.1 & 98 & 1,463 & 9.7 \\
+9 & podcast & cand. & 0.499 & 0.417 & 0.0 & 0.0 & 0.0 & 927 & 2,746 & 9.7 \\
+10 & mask & cand. & 0.447 & 0.354 & 0.1 & 0.1 & 0.1 & 480 & 1,715 & 10.0 \\
+11 & trump & cand. & 0.357 & 0.325 & 0.2 & 0.2 & 0.2 & 1,208 & 59,290 & 11.7 \\
+12 & delta & cand. & 0.569 & 0.469 & 0.0 & 0.2 & 0.1 & 1,577 & 1,066 & 11.7 \\
+13 & stream & cand. & 0.464 & 0.429 & 0.1 & 0.1 & 0.1 & 1,217 & 1,830 & 12.0 \\
+14 & unicorn & own & 0.574 & 0.466 & 0.1 & 0.1 & 0.1 & 37 & 132 & 14.3 \\
+15 & tweet & cand. & 0.478 & 0.426 & 0.2 & 0.2 & 0.2 & 292 & 577 & 15.7 \\
+16 & streaming & cand. & 0.582 & 0.531 & 0.1 & 0.3 & 0.3 & 920 & 3,504 & 17.0 \\
+17 & quarantine & cand. & 0.488 & 0.477 & 0.2 & 0.2 & 0.2 & 117 & 967 & 17.7 \\
+18 & app & own & 0.595 & 0.569 & 0.2 & 0.2 & 0.1 & 2,270 & 3,747 & 21.7 \\
+19 & remote & cand. & 0.622 & 0.582 & 0.2 & 0.3 & 0.2 & 1,772 & 1,762 & 23.3 \\
+20 & chair & cand. & 0.613 & 0.497 & 0.3 & 0.3 & 0.2 & 1,792 & 1,510 & 24.3 \\
+21 & platform & cand. & 0.661 & 0.584 & 0.2 & 0.4 & 0.2 & 1,549 & 1,952 & 25.7 \\
+22 & followers & own & 0.689 & 0.634 & 0.1 & 0.1 & 0.1 & 691 & 811 & 26.7 \\
+23 & handle & own & 0.626 & 0.574 & 0.3 & 0.3 & 0.3 & 1,628 & 1,045 & 27.0 \\
+24 & isis & own & 0.652 & 0.627 & 0.2 & 0.2 & 0.2 & 400 & 1,582 & 27.0 \\
+25 & cloud & cand. & 0.680 & 0.594 & 0.2 & 0.3 & 0.2 & 1,495 & 891 & 27.0 \\
+26 & vaccine & cand. & 0.709 & 0.628 & 0.1 & 0.1 & 0.1 & 927 & 5,209 & 27.0 \\
+27 & spike & cand. & 0.617 & 0.588 & 0.3 & 0.3 & 0.3 & 590 & 678 & 27.3 \\
+28 & feed & own & 0.659 & 0.568 & 0.3 & 0.3 & 0.2 & 1,066 & 865 & 27.3 \\
+29 & tesla & cand. & 0.660 & 0.618 & 0.2 & 0.2 & 0.2 & 331 & 1,262 & 27.3 \\
+30 & cell & own & 0.676 & 0.519 & 0.3 & 0.3 & 0.3 & 2,067 & 671 & 27.7 \\
+31 & uber & cand. & 0.651 & 0.613 & 0.3 & 0.3 & 0.3 & 383 & 1,850 & 29.7 \\
+32 & drone & own & 0.689 & 0.665 & 0.2 & 0.5 & 0.2 & 710 & 1,212 & 31.3 \\
+33 & woke & cand. & 0.582 & 0.647 & 0.4 & 0.4 & 0.5 & 345 & 512 & 31.8 \\
+34 & bridge & control & 0.700 & 0.613 & 0.3 & 0.4 & 0.3 & 5,191 & 2,090 & 32.7 \\
+35 & tablet & own & 0.713 & 0.480 & 0.5 & 0.5 & 0.2 & 761 & 142 & 33.7 \\
+36 & bread & control & 0.723 & 0.643 & 0.2 & 0.3 & 0.2 & 1,023 & 981 & 34.0 \\
+37 & corona & cand. & 0.768 & 0.460 & 0.5 & 0.6 & 0.2 & 306 & 128 & 34.3 \\
+38 & positive & cand. & 0.721 & 0.680 & 0.2 & 0.3 & 0.2 & 2,112 & 2,537 & 34.7 \\
+39 & viral & cand. & 0.712 & 0.712 & 0.2 & 0.3 & 0.1 & 470 & 1,061 & 35.0 \\
+40 & essential & cand. & 0.680 & 0.597 & 0.7 & 0.6 & 0.5 & 1,104 & 1,276 & 36.2 \\
+41 & coffee & control & 0.720 & 0.634 & 0.4 & 0.4 & 0.3 & 3,399 & 2,340 & 38.5 \\
+42 & mountain & control & 0.794 & 0.685 & 0.3 & 0.5 & 0.2 & 3,162 & 1,755 & 40.7 \\
+43 & doctor & control & 0.710 & 0.703 & 0.5 & 0.5 & 0.5 & 2,717 & 2,232 & 41.3 \\
+44 & apple & cand. & 0.721 & 0.670 & 0.5 & 0.5 & 0.4 & 5,399 & 4,158 & 42.0 \\
+45 & wine & control & 0.827 & 0.740 & 0.3 & 0.2 & 0.1 & 4,428 & 3,010 & 42.7 \\
+\midrule
+46 & surge & own & 0.743 & 0.724 & 0.4 & 0.4 & 0.3 & 1,983 & 2,533 & 43.2 \\
+47 & piano & control & 0.794 & 0.706 & 0.7 & 0.7 & 0.7 & 1,038 & 703 & 45.8 \\
+48 & river & control & 0.858 & 0.766 & 0.4 & 0.9 & 0.3 & 6,503 & 3,369 & 45.8 \\
+49 & baseball & control & 0.838 & 0.782 & 0.5 & 0.5 & 0.6 & 8,095 & 3,538 & 47.3 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+The ranking separates the two groups well: all 9 control words are in the last 16 positions and the first 13 positions are all drift candidates. For comparison, a random vocabulary word (5,000 words with frequency at least 50 in both periods) has a median $\coscont$ of 0.742, $\cosalign$ of 0.596 and NN@10 of 0.3. The top five words are below the 1st percentile on all three measures. Looking at them, most are changes of \emph{referent} that lower-casing made visible: \emph{zoom} (camera zoom $\rightarrow$ the video-call company), \emph{pence} (the British currency $\rightarrow$ Mike Pence), \emph{ai} (Ai Weiwei $\rightarrow$ artificial intelligence) and \emph{meta} (crossword ``meta'' puzzles $\rightarrow$ Meta Platforms). \emph{distancing} is a real change of usage (``distancing himself from'' $\rightarrow$ social distancing). The COVID words (\emph{booster, variant, lockdown, mask, quarantine}) also drifted a lot, and \emph{trump} has the sixth lowest $\coscont$ because the businessman became the president (49 times more mentions).
+
+Some candidates did not drift in this corpus, and their neighbours show why. \emph{apple} is the company in both periods, so that change happened before 2005. \emph{corona} is the Queens neighbourhood in both periods, because the virus is written \emph{coronavirus}, a different token. \emph{viral} already had its internet meaning in $P_1$ (\emph{memes, youtube}), and \emph{positive} keeps its ``test result'' meaning but moves from doping tests to COVID tests. \emph{woke} is still mostly ``woke up'' in news text. The measures disagree mostly on rare words: \emph{corona} (128 occurrences in $P_2$) and \emph{tablet} (142) have a high $\coscont$ but a low $\cosalign$, because a rare word is barely updated in continued training but gets a noisy vector when trained from scratch.
+
+\begin{table}[H]
+\centering\small
+\caption{Spearman correlations between the drift measures and with frequency.}
+\label{tab:spearman}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrr}
+\toprule
+Pair & 49 target words & 5,000 random words \\
+\midrule
+$\coscont$ vs.\ $\cosalign$ & 0.880 ($p = 9\cdot10^{-17}$) & 0.473 \\
+$\coscont$ vs.\ NN@10 & 0.743 ($p = 10^{-9}$) & 0.238 \\
+$\cosalign$ vs.\ NN@10 & 0.662 ($p = 2\cdot10^{-7}$) & 0.531 \\
+NN@10($M_1,M_2$) vs.\ NN@10($M_1,M_{2s}$) & 0.858 & 0.834 \\
+$\coscont$ vs.\ log frequency in $P_2$ & 0.258 ($p = 0.07$) & $-0.356$ \\
+$\cosalign$ vs.\ log frequency in $P_2$ & 0.361 ($p = 0.01$) & $+0.448$ \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Table~\ref{tab:spearman} gives the correlations. On the target words the measures agree well (0.66--0.88), because these words cover a wide range of real drift. On random words, which mostly did not change, the agreement is much weaker, and the frequency correlations explain why: $\coscont$ \emph{decreases} with $P_2$ frequency (frequent words get many updates in continued training and move away), while $\cosalign$ \emph{increases} with it (rare words have noisy vectors in both models). This frequency effect is also described by Hamilton et al., and it is the reason I used the rank average.
+
+\begin{table}[H]
+\centering\small
+\caption{8 nearest neighbours in $M_1$ and $M_2$ of the five most drifted and the two most stable words.}
+\label{tab:driftnn}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lp{0.42\textwidth}p{0.42\textwidth}}
+\toprule
+Word & $M_1$ (2005--2014) & $M_2$ (2015--2025) \\
+\midrule
+zoom & easyshare, zeiss, megapixel, pentax, telephoto, d50, m8, slrs & facetime, videoconferencing, virtual, seders, skype, schoolwork, conferencing, remotely \\
+pence & kronor, petrohawk, unitab, graincorp, bpb, valuing, ferrovials, undervalues & mike, pences, vice, kaine, pompeo, huckabee, kamala, harris \\
+ai & weiwei, weiweis, qiang, guo, xiaogang, cai, artist, zhen & artificial, generative, chatgpt, chatbots, deepseek, chatbot, anthropic, openai \\
+distancing & distanced, disqualifying, assailing, emboldening, shies, rebuking, steeling, shying & masks, quarantines, social, mask, precautions, lockdowns, masking, restrictions \\
+meta & conceals, cluing, rebus, clued, insightful, punny, digressive, cruciverbal & metas, facebooks, facebook, google, zuckerberg, openai, googles, twitters \\
+\midrule
+river & hudson, tributary, brahmaputra, anacostia, liffey, housatonic, tigris, tributaries & tributary, hudson, tigris, tiber, mekong, thames, yangtze, tributaries \\
+baseball & baseballs, league, chass, volquez, leagues, leaguers, edinson, pitcher & baseballs, mlb, league, leagues, mlbs, ichiro, yankees, pitcher \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\paragraph{Why unaligned comparisons are meaningless.} The Word2Vec objective only depends on dot products, so rotating all vectors of a model gives an equally good model. Two models trained separately ($M_1$ and $M_{2s}$, or $M_1$ and GN) end up in arbitrarily rotated spaces, and the $k$-th coordinate of one has nothing to do with the $k$-th coordinate of the other. Then $\cos(M_1[w], M_{2s}[w])$ compares a word with an unrelated vector. GN is even further away, since it was also trained on different text with a different vocabulary. Only $M_2$ avoids this because it inherits $M_1$'s coordinates. Table~\ref{tab:unaligned} shows it for three stable words: without alignment \emph{river} would get 0.04 against $M_{2s}$ and 0.03 against GN, i.e.\ it would look like one of the most drifted words, and \emph{coffee} even gets a negative similarity with itself in GN.
+
+\begin{table}[H]
+\centering\small
+\caption{The same word compared across spaces, and the comparison with random pairs of different words (19,470 frequent words).}
+\label{tab:unaligned}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{4}{c}{cosine of $M_1[w]$ with} \\
+\cmidrule(lr){2-5}
+ & $M_2[w]$ & $M_{2s}[w]$ & $M_{2s}[w]R$ & $\mathrm{GN}[w]$ \\
+Word & (continued) & (unaligned) & (aligned) & (unaligned) \\
+\midrule
+river & 0.858 & 0.039 & 0.766 & 0.026 \\
+coffee & 0.720 & 0.192 & 0.634 & $-0.038$ \\
+baseball & 0.838 & 0.215 & 0.782 & $-0.021$ \\
+\midrule
+same word, mean & -- & 0.110 & 0.594 & $-0.006$ \\
+two random different words, mean & -- & 0.090 & 0.120 & $-0.008$ \\
+same word, mean vector removed & -- & 0.023 & 0.538 & 0.000 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Without alignment, the cosine of a word with itself (0.110) is almost the same as the cosine of two random different words (0.090), so it carries no information. I was first surprised that the value is positive at all. The reason is that both spaces share a dominant mean direction (the two mean vectors have cosine 0.74), probably because gensim initialises each word's vector from a hash of the word and the same seed. After removing the mean vector the values become 0.023 and 0.000, while after Procrustes alignment the same word gets 0.538 and random pairs stay at 0.
+
+\subsection{The pretrained model's view}
+
+I searched GN's neighbours among $M_1$'s vocabulary (with the lookup rule). To make the lists exactly comparable, GN, $M_1$ and $M_2$ all search the same candidate set $C$: the 45,467 words of $M_1$ that GN can look up and that occur at least 10 times in $P_2$. The full lists of GN's 10 neighbours and the overlaps for all 49 words are in Appendix~\ref{app:gn}; Table~\ref{tab:gnsum} summarises them, including the unfiltered version (GN over all 63,922 $M_1$ words it knows, $M_1$ and $M_2$ over their full vocabularies).
+
+\begin{table}[H]
+\centering\small
+\caption{Mean NN@10 between GN and the NYT models (Wilcoxon signed-rank test of GN--$M_1$ vs.\ GN--$M_2$).}
+\label{tab:gnsum}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrrr}
+\toprule
+Words & $n$ & GN--$M_1$ & GN--$M_2$ & $M_1$--$M_2$ & GN--$M_1$ unfilt. & GN--$M_2$ unfilt. & Wilcoxon $p$ \\
+\midrule
+all & 49 & 0.229 & 0.229 & 0.339 & 0.206 & 0.206 & 0.99 \\
+control & 9 & 0.344 & 0.322 & 0.511 & 0.278 & 0.278 & 0.59 \\
+drift candidates & 30 & 0.180 & 0.170 & 0.280 & 0.163 & 0.140 & 0.89 \\
+own & 10 & 0.270 & 0.320 & 0.360 & 0.270 & 0.340 & 0.44 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+On average GN does not resemble one period more than the other: both overlaps are 0.229 (14 words closer to $M_1$, 14 closer to $M_2$, 21 ties), and the unfiltered version gives the same picture. Both are much lower than the overlap between $M_1$ and $M_2$ themselves, so GN mostly differs because it is a model of different text. Looking at single words, two effects stand out:
+\begin{itemize}
+\item \textbf{When GN was trained.} GN is from 2013, so for the words that changed after that it agrees with $P_1$ and has no overlap with $P_2$: \emph{zoom} (camera; 0.2 vs.\ 0.0), \emph{pence} (currency; 0.3 vs.\ 0.0), \emph{distancing} (0.1 vs.\ 0.0), \emph{stream} (0.6 vs.\ 0.1). It reverses only where the NYT usage in $P_1$ was narrower than general news: $P_1$'s \emph{lockdown} is military and police (\emph{siege, manhunt}) while GN's (\emph{quarantine, curfew}) looks more like $P_2$, and $P_1$'s \emph{podcast} means the Book Review podcast (its neighbours are critics' names).
+\item \textbf{Case-sensitivity.} Because my lookup takes the lower-case entry first, GN often sees the common-word sense while the NYT corpus is dominated by the name: GN's \emph{ai} gives Italian function words (\emph{che, te, mai}), \emph{tesla} physics units, \emph{uber} the German prefix (\emph{super, ultra}), \emph{apple} fruit and \emph{corona} astronomy. For these GN disagrees with both periods (overlap 0 with both). Using the capitalised form instead helps for some words (\emph{Tesla} $\rightarrow$ automaker, overlap 0.3/0.4; \emph{Delta} $\rightarrow$ airline) but hurts common words (\emph{Bread} $\rightarrow$ bakery chains, 0.0 instead of 0.5), and on average it is not better (0.153 vs.\ 0.180 for the drift candidates). So no single casing rule works, which is a direct cost of lower-casing everything in Part~1.
+\end{itemize}
+
+\subsection{Visualising the drift}
+
+Figure~\ref{fig:pca} shows four drifted words. I chose them among the six words with the lowest $\coscont$ to show different kinds of change: a product name (\emph{zoom}), an acronym vs.\ a person (\emph{ai}), a new collocation (\emph{distancing}) and a person whose role changed (\emph{trump}). In every panel the $M_1$ neighbours and the $M_2$ neighbours form two separate groups and the arrow moves from one to the other; for \emph{trump} even the neighbour \emph{donald} appears in both groups, far apart.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth,height=0.78\textheight,keepaspectratio]{figures/drift_pca.png}
+\caption{Four drifted words with their 8 nearest neighbours in $M_1$ (blue circles, $M_1$ vectors) and $M_2$ (orange squares, $M_2$ vectors). PCA is fitted on the 18 unit vectors of each panel; the arrow goes from $M_1[w]$ to $M_2[w]$.}
+\label{fig:pca}
+\end{figure}
+
+Putting $M_1$ and $M_2$ vectors in one plot is legitimate because $M_2$ is $M_1$ trained further, so the coordinate system is inherited and ordinary words barely move (median $\coscont$ = 0.74). A long arrow therefore reflects a change of usage. GN, on the other hand, is defined only up to an arbitrary rotation with respect to $M_1$ (Table~\ref{tab:unaligned}), so a joint plot would just show an ``$M_1$ cloud'' and a ``GN cloud'' and the arrow would measure the rotation, not meaning. I used PCA rather than t-SNE because PCA is linear (the arrow is the exact projection of $M_2[w]-M_1[w]$), deterministic, and shows how much variance is kept; t-SNE with 18 points would need a tiny perplexity, distorts distances and changes with the seed. The limitation is that two dimensions keep only 35--50\% of the variance and that arrow lengths cannot be compared between panels.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth,height=0.78\textheight,keepaspectratio]{figures/drift_measures_scatter.png}
+\caption{$\coscont$ vs.\ $\cosalign$ of the target words (marker size = NN@10) on top of 5,000 random vocabulary words (grey). The drift candidates fill the low-similarity corner and the control words sit with the ordinary words.}
+\label{fig:scatter}
+\end{figure}
+
+\subsection{Emerging words and temporal analogies}
+
+Table~\ref{tab:emerging} lists the 20 most frequent $P_2$ words that are not in $M_1$. It reads like a timeline of the decade: the pandemic (\emph{coronavirus, covid, omicron, lockdowns, zika}), politics (\emph{brexit, macron, metoo}), the war in Ukraine (\emph{kyiv, zelensky, volodymyr}) and technology (\emph{tiktok, cryptocurrency, wordle}). \emph{kyiv} is a spelling change (the NYT switched from \emph{Kiev}), so it is new vocabulary for the same city. \emph{stitcher, audm} and \emph{radiopublic} are not news words at all; they come from ``listen to this article on Stitcher/Audm'' boilerplate in $P_2$ lead paragraphs.
+
+\begin{table}[H]
+\centering\small
+\caption{The 20 most frequent $P_2$ words that are not in $M_1$'s vocabulary.}
+\label{tab:emerging}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{rlrr@{\hspace{20pt}}rlrr}
+\toprule
+\# & Word & Freq.\ $P_2$ & Freq.\ $P_1$ & \# & Word & Freq.\ $P_2$ & Freq.\ $P_1$ \\
+\midrule
+1 & coronavirus & 17,777 & 4 & 11 & audm & 778 & 0 \\
+2 & covid & 7,511 & 0 & 12 & cryptocurrency & 749 & 1 \\
+3 & tiktok & 1,933 & 0 & 13 & musks & 732 & 6 \\
+4 & brexit & 1,582 & 0 & 14 & volodymyr & 730 & 5 \\
+5 & kyiv & 1,435 & 2 & 15 & metoo & 710 & 0 \\
+6 & wordle & 1,349 & 3 & 16 & lgbtq & 690 & 1 \\
+7 & omicron & 1,167 & 0 & 17 & crypto & 670 & 9 \\
+8 & zelensky & 1,025 & 0 & 18 & zika & 622 & 7 \\
+9 & macron & 993 & 2 & 19 & lockdowns & 569 & 7 \\
+10 & stitcher & 825 & 2 & 20 & radiopublic & 475 & 0 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Temporal analogues: the 5 $M_1$ words closest to $M_2[w]$ and to $M_{2s}[w]R$ (cosine in brackets).}
+\label{tab:analogues}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrp{0.33\textwidth}p{0.33\textwidth}}
+\toprule
+$w$ & Freq.\ $P_1$ & Freq.\ $P_2$ & closest to $M_2[w]$ & closest to $M_{2s}[w]R$ \\
+\midrule
+covid & 0 & 7,511 & flu (0.63), ebola (0.60), h1n1 (0.58), vaccine (0.56), swine (0.56) & ebola (0.58), flu (0.58), swine (0.52), h1n1 (0.51), hiv (0.51) \\
+zoom & 158 & 669 & animatedly (0.47), goofing (0.46), keypad (0.44), conversing (0.43), yakking (0.43) & animatedly (0.45), evite (0.45), goofing (0.44), laptops (0.43), keypad (0.42) \\
+trump & 1,208 & 59,290 & obama (0.60), bush (0.57), romney (0.52), pres (0.51), kibakis (0.51) & obama (0.64), romney (0.53), barack (0.53), obamas (0.53), mitt (0.52) \\
+biden & 823 & 17,609 & obama (0.69), bush (0.64), barack (0.52), obamas (0.52), president (0.50) & obama (0.67), bush (0.62), administration (0.51), obamas (0.50), romney (0.49) \\
+tiktok & 0 & 1,933 & youtube (0.62), facebook (0.55), myspace (0.53), twitter (0.53), hashtags (0.50) & youtube (0.60), facebook (0.55), myspace (0.52), twitter (0.51), wechat (0.50) \\
+instagram & 552 & 2,668 & twitter (0.58), facebook (0.55), youtube (0.54), oversharing (0.53), hashtags (0.53) & twitter (0.60), facebook (0.59), instagrams (0.53), youtube (0.52), hashtags (0.52) \\
+netflix & 702 & 3,971 & hbo (0.54), syfy (0.51), movie (0.49), dvd (0.48), wb (0.47) & hbo (0.52), syfy (0.50), sitcom (0.47), megahit (0.47), portlandia (0.47) \\
+isis & 400 & 1,582 & qaeda (0.63), militants (0.62), sunna (0.60), ansar (0.59), islamic (0.58) & qaeda (0.63), militants (0.60), insurgents (0.59), shabab (0.56), islamist (0.56) \\
+pandemic & 284 & 15,223 & recession (0.56), downturn (0.53), hurricane (0.49), katrina (0.45), stillbirths (0.45) & recession (0.54), downturn (0.52), hurricane (0.48), slackened (0.46), katrina (0.45) \\
+brexit & 0 & 1,582 & tories (0.51), austerity (0.46), labour (0.46), blairs (0.46), eu (0.45) & austerity (0.53), tories (0.51), eu (0.49), cafta (0.45), blairs (0.45) \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Most analogues in Table~\ref{tab:analogues} make sense. \emph{covid} maps to the epidemics of $P_1$ (\emph{flu, ebola, h1n1, swine}), \emph{tiktok} to the platforms of that time (\emph{youtube, facebook, myspace}), and \emph{trump} and \emph{biden} to \emph{obama, bush, romney}, i.e.\ to the role of president or candidate. \emph{isis} maps to \emph{qaeda} and \emph{militants}, and \emph{netflix} to \emph{hbo, syfy}: in $P_1$ its neighbours were distribution services (\emph{hulu, roku}), while in $P_2$ it produces shows like a TV network. \emph{pandemic} $\rightarrow$ \emph{recession, downturn, hurricane, katrina} is not a synonym but a functional analogue, the big disruptive event that everything was compared to.
+
+Some fail, and the reasons are informative. \emph{zoom} gives \emph{animatedly, goofing, keypad, conversing}: these describe the activity, but video calls were too niche in $P_1$ (\emph{skype} occurs only 353 times) for any word to have played Zoom's role. \emph{brexit} gives \emph{tories, austerity, labour, eu}, which is the context, not an analogue, because there was no similar event. Some lists also contain noise from rare words (\emph{kibakis} for \emph{trump}, \emph{cafta} for \emph{brexit}). The method works best when there is a clear predecessor (a platform, a disease, an office) and worst for new events. The two methods agree well (for \emph{covid} and \emph{tiktok} 4 of 5 words are shared), so the result does not depend much on whether $P_2$ is modelled by continued training or by alignment.
+
+% =====================================================================
+\section{Retrieval models}
+% =====================================================================
+
+\textbf{Setup.} I use the official files for the four test sets: KI1 on $C_1$, KI2 on $C_2$, and the 32 topic queries on both collections (T-C1, T-C2). Each collection has its own indexes. The official collections only contain ids, so I join them with the cleaned articles on \texttt{web\_url} to get the text. Documents and queries go through the same tokeniser with stop words removed, and I use this token stream for the dense models too: stop words carry no topic information, and this way all models see exactly the same terms. $C_1$ has 142,499 terms and an average document length of 46.9 tokens; $C_2$ has 142,627 terms and 42.8 tokens. Every run returns the top 100 documents per query. Lexical runs only return documents with a positive score, so a few known-item queries get fewer than 100 results (5 in KI1 and 10 in KI2 for BM25). Altogether Part~3 produces 82 runs per test set, stored for Part~4.
+
+\subsection{Lexical baselines}
+
+For TF-IDF I used scikit-learn's \texttt{TfidfVectorizer} with \texttt{sublinear\_tf=True}, the default smoothed idf and L2 normalisation; my tokeniser is applied before and passed through an identity analyser. The score is the dot product of the normalised query and document vectors.
+
+BM25 follows Appendix~B with $k_1 = 1.2$ and $b = 0.75$:
+\[
+\mathrm{BM25}(t,d) = \mathrm{idf}(t)\,\frac{tf(t,d)(k_1+1)}{tf(t,d) + k_1(1-b+b\,|d|/\overline{|d|})},\qquad
+\mathrm{idf}(t) = \ln\Big(1+\frac{N-df_t+0.5}{df_t+0.5}\Big).
+\]
+I compute all BM25$(t,d)$ values once on the non-zeros of the term-frequency matrix and store them in a sparse $|V|\times N$ matrix $W$, so a batch of queries is scored with one product $QW$. Each distinct query term gets weight 1 (I read $t\in q$ as a set; slugs almost never repeat a word anyway). To check the implementation, I recomputed BM25 with a plain loop over the formula for 26,400 query--document pairs; the largest difference is $3.8\cdot10^{-6}$, i.e.\ float rounding.
+
+\subsection{Dense retrieval with averaged embeddings}
+
+The embedding of a text is $\sum_t w_t v_t / \|\sum_t w_t v_t\|$ over its known tokens, with $w_t = tf(t,x)\cdot\mathrm{idf}(t)$ and the raw word vectors $v_t$. For idf I used the same BM25 idf computed on the collection, because it is positive and also defined for a query word that does not occur in the collection ($df = 0$). I build all document embeddings at once as a sparse weight matrix times the matrix of word vectors and store them as an $N\times 300$ float32 matrix (241\,MB for $C_2$); a batch of queries is then one matrix product. For GN the tokens are looked up with the rule of 2.4. A query without any known token has no embedding: its scores are 0 and the dense run returns nothing for it. This happens for only one query (KI1 with $M_{2s}$). One empty document in $C_2$ also has no embedding. Recomputing 3,200 document embeddings with a loop gives a maximum difference of $1.7\cdot10^{-7}$. As a bonus I also implemented SIF weighting (Section~\ref{sec:bonus}).
+
+\begin{table}[H]
+\centering\small
+\caption{Query tokens unknown to each model (retrieval tokens). The topic queries (36 tokens) are fully covered by all models.}
+\label{tab:oov}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrr>{\raggedright\arraybackslash}p{0.40\textwidth}}
+\toprule
+Queries & Model & OOV tokens & Queries with OOV & No emb. & Most frequent OOV tokens \\
+\midrule
+KI1 & $M_1$ & 2.95\% & 14.0\% & 0 & rare names (\emph{goodlooking, safian}), once each \\
+ & $M_2$ & 2.90\% & 13.7\% & 0 & same as $M_1$ \\
+ & $M_{2s}$ & 4.93\% & 21.5\% & 1 & \emph{pettitte, tivo, hammersteins, transamerica} \\
+ & GN & 1.98\% & 10.1\% & 0 & \emph{isnt, doesnt, ecuadors, yemens} \\
+\midrule
+KI2 & $M_1$ & \textbf{6.18\%} & \textbf{23.4\%} & 0 & \emph{coronavirus} (21), \emph{covid} (8), \emph{tiktok} (4), \emph{omicron} (3), \emph{chatbot, houthis, zelensky} \\
+ & $M_2$ & 3.38\% & 13.0\% & 0 & rare names (\emph{shahidi, bazoum}), once each \\
+ & $M_{2s}$ & 4.01\% & 15.0\% & 0 & rare names, once each \\
+ & GN & 2.52\% & 10.9\% & 0 & \emph{covid} (8), \emph{tiktok} (4), \emph{openai, brexit, anthropic} \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Table~\ref{tab:oov} shows the time effect quite directly. $M_1$'s OOV rate doubles from KI1 to KI2 and almost a quarter of KI2 queries contain a word it never saw, exactly the new words of the decade. $M_2$ fixes this (3.38\%) without getting worse on KI1. $M_{2s}$ is worst on KI1 because names that were common before 2015 became rare later. GN has the lowest rate thanks to its large vocabulary, but it misses \emph{covid, tiktok, openai, brexit}, and some of its misses come from my tokeniser (\emph{isnt}, \emph{ecuadors}), forms that never appear in GN's raw text.
+
+\subsection{Embedding-based query expansion}
+
+For a query I take the centroid of the unit vectors of its distinct known terms and find the $m$ words with the highest cosine to it. The candidates are only the collection's terms that the model knows, which also keeps GN's phrases out and maps its capitalised entries back to my lower-case tokens; the query's own words are excluded. Original terms get weight 1, expansion terms $\lambda\cos(v_e,c)$, and the expanded query is scored with weighted BM25 using the same matrix $W$. I ran $m\in\{5,10,20\}$ and $\lambda\in\{0.5,1.0\}$ for $M_1$, $M_2$, GN and, as a bonus, $M_{2s}$. Since $m=5$ and $10$ are prefixes of the top 20, one neighbour search per query is enough. Table~\ref{tab:qeterms} shows the expansions of five topic queries on $C_2$.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{Top-10 expansion terms of five topic queries on $C_2$ (best first).}
+\label{tab:qeterms}
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{>{\raggedright\arraybackslash}p{0.085\textwidth}*{4}{>{\raggedright\arraybackslash}p{0.2\textwidth}}}
+\toprule
+Topic & $M_1$ & $M_2$ & GN & $M_{2s}$ \\
+\midrule
+T14 health & care, enrollees, insurance, uninsured, obamacares, benefits, medicaid, equalize, medicare, premiums & care, northwell, mental, insurance, readmissions, obamacares, medical, hygiene, sajid, doctors & heath, healthcare, wellness, nutrition, medical, welfare, dental, education, immunization, reproductive & care, hospices, mental, sickest, northwell, outpatient, permanente, palliative, prenatal, hygiene \\ \addlinespace
+T17 media & medias, mashable, sina, multichannel, hyperlocal, interactivecorp, chernin, digitas, gigaom, decoder & social, medias, weibo, twitter, gab, hyperpartisan, outlets, microblogging, microblog, parler & press, medias, journalists, newspapers, news, television, bloggers, tabloid, tabloids, blogosphere & social, medias, gab, weibo, presences, outlets, twitter, parler, hyperpartisan, gothamist \\ \addlinespace
+T18 middle east & upper, peacemakers, peacemaking, west, 149th, rutherford, 191st, 119th, 98th, hampton & easterners, peacemaking, easts, west, sahel, entangling, dili, edgware, mideast, nimitz & west, north, south, northeast, southwest, southeast, northwest, eastern, western, southward & easts, nimitz, entangling, timor, peacemaking, siders, mideast, southeast, stalemated, flatlands \\ \addlinespace
+T23 politics & political, polarization, politicians, schisms, libertarianism, 5b, partisanship, nihilism, undertones, rightward & lerer, corasaniti, divisiveness, discourse, political, astead, tribalism, cronyism, centrism, crosscurrents & political, partisanship, politicians, politician, politicking, realpolitik, discourse, populism, politic, ideology & lerer, corasaniti, divisiveness, political, tribalism, cronyism, piety, evangelicalism, russonello, crosscurrents \\ \addlinespace
+T27 technology & technologies, computing, tech, software, technologys, microelectronics, fireeye, systems, podcasting, microprocessors & tech, technologies, generative, chatbots, software, palantir, anthropic, biometrics, fireeye, blockchains & technologies, innovations, innovation, advancements, tech, technological, systems, software, nanotechnology, solutions & technologies, tech, generative, technologys, software, palantir, deepmind, anthropic, micron, supercomputers \\ \addlinespace
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+The decade is visible in the expansions. For \emph{technology} $M_1$ gives $P_1$ computing (\emph{microelectronics, microprocessors}) and $M_2$ gives \emph{generative, chatbots, anthropic}; for \emph{media} $M_1$ gives the digital-media business of the 2000s (\emph{mashable, gigaom}) and $M_2$ gives social media (\emph{twitter, weibo, parler}); for \emph{health} $M_1$ is about the insurance debate (\emph{uninsured, medicaid}) and $M_2$ about \emph{mental} health and hospitals. For \emph{politics} $M_2$ even returns the names of NYT politics reporters (\emph{lerer, corasaniti}). GN gives dictionary-like related words (\emph{healthcare, wellness, journalists, innovations}) and some web noise (\emph{heath}). The multi-word topic \emph{middle east} breaks the centroid: $M_1$ returns Manhattan street words (\emph{upper, west, 149th}, as in ``Upper West Side'' or ``East 149th Street''), and GN returns compass directions. This was the motivation for the phrase bonus.
+
+\subsection{Hybrid retrieval}
+
+For each query the candidate set is the union of the BM25 top 100 and the dense top 100 of the same model, and I compute both real scores for every candidate. Linear fusion min-max normalises both scores over the candidates (Appendix~B) and ranks by $\alpha\hat s_{bm25} + (1-\alpha)\hat s_{emb}$ for $\alpha = 0, 0.1, \ldots, 1$; RRF ranks by $\sum_r 1/(60+\mathrm{rank}_r(d))$, where a document outside a ranker's top 100 gets nothing from it. I break ties by the BM25 score, so a query without embedding falls back to BM25. I ran this for $M_1$, $M_2$, GN and (bonus) $M_{2s}$. As a check, $\alpha=0$ reproduces the dense run and $\alpha=1$ the BM25 run for all 8,256 query--model pairs (only exactly tied documents may come in a different order).
+
+\textbf{Why a union?} If the candidates were only the BM25 top 100, the fusion could only re-order what BM25 already found. A document that BM25 misses because it does not share the query's words, which is exactly the vocabulary mismatch the embeddings should fix, could never enter the result list. The two rankers are also quite different: the union has 160--180 documents on average, so their top-100 lists share only 20--40 documents and most of the dense list would be lost. With the union, $\alpha$ moves smoothly between the two systems. The extra cost is small, since at most 200 candidates are scored per query.
+
+\subsection{Efficiency}
+
+Table~\ref{tab:eff} gives the efficiency numbers on $C_2$ (the larger collection). ``Single query'' means one query processed on its own from raw text to its top-100 list, averaged over 100 random KI2 queries; ``batch'' is the time per query during the experiments, where 100 queries are scored together.
+
+\begin{table}[H]
+\centering\small
+\caption{Indexing time, memory and query latency on $C_2$.}
+\label{tab:eff}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrr}
+\toprule
+Indexing step & Time & Memory \\
+\midrule
+load text and tokenise 210,664 documents (8 processes) & 6.8\,s & -- \\
+BM25 index (sparse $|V|\times N$) & 2.9\,s & 58\,MB \\
+TF-IDF index (sparse $|V|\times N$) & 2.6\,s & 58\,MB \\
+dense document matrix, one model, tf-idf weights & 1.0--1.1\,s & \textbf{241\,MB} \\
+dense document matrix, one model, SIF (incl.\ SVD) & 1.3--1.4\,s & 241\,MB \\
+QE candidate matrix ($M_1$ / $M_2$ / $M_{2s}$ / GN) & 0.1 / 0.1 / 0.1 / 1.4\,s & 68 / 74 / 58 / 119\,MB \\
+\midrule
+Query latency & Single query, mean (median) & Batch, per query \\
+\midrule
+BM25 & 1.2\,ms (1.0) & 1.1\,ms \\
+Dense ($M_2$, tf-idf) & 12.0\,ms (12.0) & 2.2\,ms \\
+QE ($M_2$, $m=10$, $\lambda=0.5$) & 5.0\,ms (4.9) & 2.0\,ms \\
+Hybrid, linear ($M_2$, $\alpha=0.5$) & 13.3\,ms (13.3) & 3.5\,ms (all 11 $\alpha$ + RRF) \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+The dense matrix (210,664 $\times$ 300 floats) is the largest structure, about four times the BM25 index, because it stores all 300 dimensions of every document while BM25 only stores about 43 non-zero terms per document. BM25 is the fastest since a query only touches the postings of its few terms. Dense retrieval is about 10 times slower for a single query because it is exact brute-force search over the whole 241\,MB matrix, which is limited by memory bandwidth; batching brings it down to 2.2\,ms. The hybrid costs roughly the sum of its two parts, and the fusion itself is negligible. All of this is fast enough for this collection size, but for millions of documents dense retrieval would need an approximate nearest-neighbour index.
+
+% =====================================================================
+\section{Evaluation and analysis}
+% =====================================================================
+
+The test sets have 1,000 queries (KI1, KI2) and 32 queries (T-C1, T-C2). Every query is averaged in, and a query with no results scores 0. With only 32 topic queries the statistical power on the topic sets is low, so a difference of several MAP points can still be non-significant.
+
+\subsection{Metrics}
+
+I implemented the metrics from Appendix~B: MRR@10, Success@1, Success@10 and Recall@100 for known-item queries and P@10, P@100 and MAP@100 for topics, where $\mathrm{AP@100} = \frac{1}{\min(R,100)}\sum_{i\leq100}\mathrm{P@}i\cdot rel_i$. I checked them on the BM25 runs against \texttt{pytrec\_eval}. Two differences between the tools had to be handled. First, \texttt{trec\_eval} re-sorts a run by score and breaks ties by docno, so I gave it score = $1000-\mathrm{rank}$ to evaluate exactly my ranking. Second, it has no RR@10, so I compared MRR@10 with \texttt{recip\_rank} on the run cut to 10.
+
+\begin{table}[H]
+\centering\small
+\caption{Largest per-query absolute difference between my metrics and \texttt{pytrec\_eval} on the BM25 runs.}
+\label{tab:metriccheck}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrrrr}
+\toprule
+Test set & MRR@10 & S@1 & S@10 & R@100 & P@10 & P@100 & MAP@100 vs.\ \texttt{map\_cut} & after rescaling \\
+\midrule
+KI1 (1,000) & 0 & 0 & 0 & 0 & & & & \\
+KI2 (1,000) & 0 & 0 & 0 & 0 & & & & \\
+T-C1 (32) & & & & & 0 & 0 & 0.761 & $3.3\cdot10^{-16}$ \\
+T-C2 (32) & & & & & 0 & 0 & 0.931 & $4.4\cdot10^{-16}$ \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+All metrics agree exactly except MAP@100, and this difference is expected: \texttt{map\_cut.100} divides by $R$ (thousands of relevant documents per topic) while Appendix~B divides by $\min(R,100)$. After multiplying \texttt{trec\_eval}'s value by $R/\min(R,100)$ the largest difference is $4.4\cdot10^{-16}$. So the largest per-query difference is 0 for every metric, and for MAP@100 it is at rounding level once the two definitions are aligned.
+
+\subsection{Main results}
+
+Tables~\ref{tab:mainKI1}--\ref{tab:mainTC2} give the results. QE and the linear hybrid use the settings selected on $P_1$ in Section~\ref{sec:tune} (in brackets). Each run is compared with BM25 using the paired randomisation test of Appendix~B (10,000 random sign flips, two-sided, fixed seed); \sigup/\sigdown{} mean significantly better/worse than BM25 at $p<0.05$ on that metric. Because one table contains many tests, the last two columns give the exact $p$-value of the main metric and the result after a Holm--Bonferroni correction over the rows. Rows with $^\star$ are bonus runs.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{KI1 on $C_1$ (1,000 queries).}
+\label{tab:mainKI1}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrr}
+\toprule
+System & MRR@10 & Success@1 & Success@10 & Recall@100 & $p$ (MRR@10) & Holm \\
+\midrule
+TF-IDF & 0.7559$^{\blacktriangledown}$ & 0.6670$^{\blacktriangledown}$ & 0.8990$^{\blacktriangledown}$ & 0.9650 & <0.0001 & sig. \\
+BM25 & 0.8301 & 0.7550 & 0.9340 & 0.9690 & -- & -- \\
+\midrule
+Dense $M_{1}$ & 0.6024$^{\blacktriangledown}$ & 0.5120$^{\blacktriangledown}$ & 0.7760$^{\blacktriangledown}$ & 0.8910$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{2}$ & 0.6131$^{\blacktriangledown}$ & 0.5330$^{\blacktriangledown}$ & 0.7810$^{\blacktriangledown}$ & 0.8870$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{2s}$ & 0.5732$^{\blacktriangledown}$ & 0.4870$^{\blacktriangledown}$ & 0.7450$^{\blacktriangledown}$ & 0.8650$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense GN & 0.5934$^{\blacktriangledown}$ & 0.5110$^{\blacktriangledown}$ & 0.7520$^{\blacktriangledown}$ & 0.8850$^{\blacktriangledown}$ & <0.0001 & sig. \\
+\midrule
+Dense-SIF $M_{1}$ $^{\star}$ & 0.6048$^{\blacktriangledown}$ & 0.5190$^{\blacktriangledown}$ & 0.7690$^{\blacktriangledown}$ & 0.8850$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense-SIF $M_{2}$ $^{\star}$ & 0.6071$^{\blacktriangledown}$ & 0.5260$^{\blacktriangledown}$ & 0.7670$^{\blacktriangledown}$ & 0.8880$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense-SIF $M_{2s}$ $^{\star}$ & 0.5696$^{\blacktriangledown}$ & 0.4850$^{\blacktriangledown}$ & 0.7320$^{\blacktriangledown}$ & 0.8650$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense-SIF GN $^{\star}$ & 0.5917$^{\blacktriangledown}$ & 0.5120$^{\blacktriangledown}$ & 0.7550$^{\blacktriangledown}$ & 0.8720$^{\blacktriangledown}$ & <0.0001 & sig. \\
+\midrule
+QE $M_{1}$ (m=5, $\lambda$=0.5) & 0.8261$^{\blacktriangledown}$ & 0.7500 & 0.9300 & 0.9700 & 0.0125 & n.s. \\
+QE $M_{2}$ (m=5, $\lambda$=0.5) & 0.8297 & 0.7540 & 0.9330 & 0.9700 & 0.7953 & n.s. \\
+QE GN (m=10, $\lambda$=0.5) & 0.8291 & 0.7560 & 0.9300 & 0.9680 & 0.6730 & n.s. \\
+QE $M_{2s}$ (m=5, $\lambda$=0.5) $^{\star}$ & 0.8292 & 0.7550 & 0.9330 & 0.9680 & 0.4533 & n.s. \\
+\midrule
+Hybrid $M_{1}$ ($\alpha$=0.8) & 0.8305 & 0.7560 & 0.9380 & 0.9730 & 0.8687 & n.s. \\
+Hybrid $M_{2}$ ($\alpha$=0.8) & 0.8308 & 0.7570 & 0.9360 & 0.9730 & 0.8057 & n.s. \\
+Hybrid GN ($\alpha$=0.9) & 0.8328 & 0.7580 & 0.9360 & 0.9730 & 0.0539 & n.s. \\
+Hybrid $M_{2s}$ ($\alpha$=0.9) $^{\star}$ & 0.8307 & 0.7560 & 0.9340 & 0.9710 & 0.7121 & n.s. \\
+\midrule
+RRF $M_{1}$ & 0.7069$^{\blacktriangledown}$ & 0.6190$^{\blacktriangledown}$ & 0.8620$^{\blacktriangledown}$ & 0.9750 & <0.0001 & sig. \\
+RRF $M_{2}$ & 0.7115$^{\blacktriangledown}$ & 0.6220$^{\blacktriangledown}$ & 0.8710$^{\blacktriangledown}$ & 0.9730 & <0.0001 & sig. \\
+RRF GN & 0.7173$^{\blacktriangledown}$ & 0.6250$^{\blacktriangledown}$ & 0.8940$^{\blacktriangledown}$ & 0.9740 & <0.0001 & sig. \\
+RRF $M_{2s}$ $^{\star}$ & 0.6928$^{\blacktriangledown}$ & 0.6060$^{\blacktriangledown}$ & 0.8570$^{\blacktriangledown}$ & 0.9720 & <0.0001 & sig. \\
+\midrule
+Hybrid $M_{1}$, $\alpha$(q) $^{\star}$ & 0.8252$^{\blacktriangledown}$ & 0.7480 & 0.9330 & 0.9680 & 0.0313 & n.s. \\
+Hybrid $M_{2}$, $\alpha$(q) $^{\star}$ & 0.8277 & 0.7530 & 0.9340 & 0.9700 & 0.4019 & n.s. \\
+Hybrid GN, $\alpha$(q) $^{\star}$ & 0.8282 & 0.7500 & 0.9350 & 0.9740 & 0.4960 & n.s. \\
+Hybrid $M_{2s}$, $\alpha$(q) $^{\star}$ & 0.8234$^{\blacktriangledown}$ & 0.7470 & 0.9290 & 0.9700 & 0.0239 & n.s. \\
+\midrule
+BM25 (phrase tokens) $^{\star}$ & 0.8227 & 0.7520 & 0.9160$^{\blacktriangledown}$ & 0.9470$^{\blacktriangledown}$ & 0.1377 & n.s. \\
+Dense $M_{1p}$ (phrases) $^{\star}$ & 0.5895$^{\blacktriangledown}$ & 0.5070$^{\blacktriangledown}$ & 0.7460$^{\blacktriangledown}$ & 0.8640$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{2p}$ (phrases) $^{\star}$ & 0.6007$^{\blacktriangledown}$ & 0.5220$^{\blacktriangledown}$ & 0.7410$^{\blacktriangledown}$ & 0.8670$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense GN (phrases) $^{\star}$ & 0.5351$^{\blacktriangledown}$ & 0.4580$^{\blacktriangledown}$ & 0.6960$^{\blacktriangledown}$ & 0.8370$^{\blacktriangledown}$ & <0.0001 & sig. \\
+QE $M_{1p}$ (phrases, m=5, $\lambda$=0.5) $^{\star}$ & 0.8220 & 0.7520 & 0.9180$^{\blacktriangledown}$ & 0.9490$^{\blacktriangledown}$ & 0.1012 & n.s. \\
+QE $M_{2p}$ (phrases, m=5, $\lambda$=0.5) $^{\star}$ & 0.8222 & 0.7520 & 0.9150$^{\blacktriangledown}$ & 0.9530$^{\blacktriangledown}$ & 0.1094 & n.s. \\
+QE GN (phrases, m=20, $\lambda$=0.5) $^{\star}$ & 0.8273 & 0.7610 & 0.9200$^{\blacktriangledown}$ & 0.9490$^{\blacktriangledown}$ & 0.5833 & n.s. \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{KI2 on $C_2$ (1,000 queries).}
+\label{tab:mainKI2}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrr}
+\toprule
+System & MRR@10 & Success@1 & Success@10 & Recall@100 & $p$ (MRR@10) & Holm \\
+\midrule
+TF-IDF & 0.6080$^{\blacktriangledown}$ & 0.5200$^{\blacktriangledown}$ & 0.7950$^{\blacktriangledown}$ & 0.9170$^{\blacktriangledown}$ & <0.0001 & sig. \\
+BM25 & 0.6767 & 0.6010 & 0.8270 & 0.9330 & -- & -- \\
+\midrule
+Dense $M_{1}$ & 0.4251$^{\blacktriangledown}$ & 0.3380$^{\blacktriangledown}$ & 0.6080$^{\blacktriangledown}$ & 0.8280$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{2}$ & 0.4626$^{\blacktriangledown}$ & 0.3730$^{\blacktriangledown}$ & 0.6500$^{\blacktriangledown}$ & 0.8520$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{2s}$ & 0.4558$^{\blacktriangledown}$ & 0.3740$^{\blacktriangledown}$ & 0.6330$^{\blacktriangledown}$ & 0.8360$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense GN & 0.4218$^{\blacktriangledown}$ & 0.3440$^{\blacktriangledown}$ & 0.5890$^{\blacktriangledown}$ & 0.7770$^{\blacktriangledown}$ & <0.0001 & sig. \\
+\midrule
+Dense-SIF $M_{1}$ $^{\star}$ & 0.4338$^{\blacktriangledown}$ & 0.3550$^{\blacktriangledown}$ & 0.6030$^{\blacktriangledown}$ & 0.8150$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense-SIF $M_{2}$ $^{\star}$ & 0.4869$^{\blacktriangledown}$ & 0.4100$^{\blacktriangledown}$ & 0.6460$^{\blacktriangledown}$ & 0.8460$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense-SIF $M_{2s}$ $^{\star}$ & 0.4608$^{\blacktriangledown}$ & 0.3810$^{\blacktriangledown}$ & 0.6330$^{\blacktriangledown}$ & 0.8310$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense-SIF GN $^{\star}$ & 0.4304$^{\blacktriangledown}$ & 0.3630$^{\blacktriangledown}$ & 0.5890$^{\blacktriangledown}$ & 0.7760$^{\blacktriangledown}$ & <0.0001 & sig. \\
+\midrule
+QE $M_{1}$ (m=5, $\lambda$=0.5) & 0.6720 & 0.5990 & 0.8200 & 0.9360 & 0.1578 & n.s. \\
+QE $M_{2}$ (m=5, $\lambda$=0.5) & 0.6674$^{\blacktriangledown}$ & 0.5950 & 0.8130$^{\blacktriangledown}$ & 0.9360 & 0.0263 & n.s. \\
+QE GN (m=10, $\lambda$=0.5) & 0.6770 & 0.6020 & 0.8300 & 0.9360 & 0.9336 & n.s. \\
+QE $M_{2s}$ (m=5, $\lambda$=0.5) $^{\star}$ & 0.6631$^{\blacktriangledown}$ & 0.5880 & 0.8090$^{\blacktriangledown}$ & 0.9310 & 0.0013 & sig. \\
+\midrule
+Hybrid $M_{1}$ ($\alpha$=0.8) & 0.6732 & 0.5940 & 0.8300 & 0.9400 & 0.2834 & n.s. \\
+Hybrid $M_{2}$ ($\alpha$=0.8) & 0.6742 & 0.5980 & 0.8270 & 0.9420$^{\blacktriangle}$ & 0.4432 & n.s. \\
+Hybrid GN ($\alpha$=0.9) & 0.6769 & 0.5980 & 0.8260 & 0.9390$^{\blacktriangle}$ & 0.9222 & n.s. \\
+Hybrid $M_{2s}$ ($\alpha$=0.9) $^{\star}$ & 0.6784 & 0.6030 & 0.8270 & 0.9380 & 0.3807 & n.s. \\
+\midrule
+RRF $M_{1}$ & 0.5507$^{\blacktriangledown}$ & 0.4650$^{\blacktriangledown}$ & 0.7520$^{\blacktriangledown}$ & 0.9390 & <0.0001 & sig. \\
+RRF $M_{2}$ & 0.5595$^{\blacktriangledown}$ & 0.4770$^{\blacktriangledown}$ & 0.7470$^{\blacktriangledown}$ & 0.9410 & <0.0001 & sig. \\
+RRF GN & 0.5700$^{\blacktriangledown}$ & 0.4880$^{\blacktriangledown}$ & 0.7560$^{\blacktriangledown}$ & 0.9350 & <0.0001 & sig. \\
+RRF $M_{2s}$ $^{\star}$ & 0.5584$^{\blacktriangledown}$ & 0.4760$^{\blacktriangledown}$ & 0.7410$^{\blacktriangledown}$ & 0.9440$^{\blacktriangle}$ & <0.0001 & sig. \\
+\midrule
+Hybrid $M_{1}$, $\alpha$(q) $^{\star}$ & 0.6752 & 0.5960 & 0.8330 & 0.9350 & 0.5890 & n.s. \\
+Hybrid $M_{2}$, $\alpha$(q) $^{\star}$ & 0.6730 & 0.5950 & 0.8260 & 0.9320 & 0.2369 & n.s. \\
+Hybrid GN, $\alpha$(q) $^{\star}$ & 0.6684$^{\blacktriangledown}$ & 0.5900 & 0.8200 & 0.9360 & 0.0278 & n.s. \\
+Hybrid $M_{2s}$, $\alpha$(q) $^{\star}$ & 0.6721 & 0.5930 & 0.8270 & 0.9320 & 0.2133 & n.s. \\
+\midrule
+BM25 (phrase tokens) $^{\star}$ & 0.6197$^{\blacktriangledown}$ & 0.5450$^{\blacktriangledown}$ & 0.7720$^{\blacktriangledown}$ & 0.8690$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{1p}$ (phrases) $^{\star}$ & 0.3465$^{\blacktriangledown}$ & 0.2830$^{\blacktriangledown}$ & 0.4900$^{\blacktriangledown}$ & 0.7100$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense $M_{2p}$ (phrases) $^{\star}$ & 0.4256$^{\blacktriangledown}$ & 0.3460$^{\blacktriangledown}$ & 0.5970$^{\blacktriangledown}$ & 0.7930$^{\blacktriangledown}$ & <0.0001 & sig. \\
+Dense GN (phrases) $^{\star}$ & 0.3597$^{\blacktriangledown}$ & 0.2980$^{\blacktriangledown}$ & 0.5030$^{\blacktriangledown}$ & 0.6840$^{\blacktriangledown}$ & <0.0001 & sig. \\
+QE $M_{1p}$ (phrases, m=5, $\lambda$=0.5) $^{\star}$ & 0.6138$^{\blacktriangledown}$ & 0.5400$^{\blacktriangledown}$ & 0.7680$^{\blacktriangledown}$ & 0.8720$^{\blacktriangledown}$ & <0.0001 & sig. \\
+QE $M_{2p}$ (phrases, m=5, $\lambda$=0.5) $^{\star}$ & 0.6158$^{\blacktriangledown}$ & 0.5420$^{\blacktriangledown}$ & 0.7690$^{\blacktriangledown}$ & 0.8760$^{\blacktriangledown}$ & <0.0001 & sig. \\
+QE GN (phrases, m=20, $\lambda$=0.5) $^{\star}$ & 0.6263$^{\blacktriangledown}$ & 0.5580$^{\blacktriangledown}$ & 0.7700$^{\blacktriangledown}$ & 0.8830$^{\blacktriangledown}$ & <0.0001 & sig. \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Topic queries on $C_1$ (32 queries).}
+\label{tab:mainTC1}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrr}
+\toprule
+System & P@10 & P@100 & MAP@100 & $p$ (MAP@100) & Holm \\
+\midrule
+TF-IDF & 0.6000 & 0.6028 & 0.4226 & 0.7075 & n.s. \\
+BM25 & 0.5813 & 0.6019 & 0.4191 & -- & -- \\
+\midrule
+Dense $M_{1}$ & 0.6844$^{\blacktriangle}$ & 0.6922$^{\blacktriangle}$ & 0.5451$^{\blacktriangle}$ & 0.0003 & sig. \\
+Dense $M_{2}$ & 0.6812$^{\blacktriangle}$ & 0.7025$^{\blacktriangle}$ & 0.5482$^{\blacktriangle}$ & 0.0013 & sig. \\
+Dense $M_{2s}$ & 0.6656 & 0.6928$^{\blacktriangle}$ & 0.5363$^{\blacktriangle}$ & 0.0017 & sig. \\
+Dense GN & 0.6406 & 0.6250 & 0.4612 & 0.2790 & n.s. \\
+\midrule
+Dense-SIF $M_{1}$ $^{\star}$ & 0.7000$^{\blacktriangle}$ & 0.6944$^{\blacktriangle}$ & 0.5469$^{\blacktriangle}$ & 0.0002 & sig. \\
+Dense-SIF $M_{2}$ $^{\star}$ & 0.6813$^{\blacktriangle}$ & 0.7031$^{\blacktriangle}$ & 0.5451$^{\blacktriangle}$ & 0.0005 & sig. \\
+Dense-SIF $M_{2s}$ $^{\star}$ & 0.6750$^{\blacktriangle}$ & 0.7009$^{\blacktriangle}$ & 0.5403$^{\blacktriangle}$ & 0.0006 & sig. \\
+Dense-SIF GN $^{\star}$ & 0.6719$^{\blacktriangle}$ & 0.6275 & 0.4668 & 0.2128 & n.s. \\
+\midrule
+QE $M_{1}$ (m=20, $\lambda$=1.0) & 0.7188$^{\blacktriangle}$ & 0.6647$^{\blacktriangle}$ & 0.5353$^{\blacktriangle}$ & 0.0015 & sig. \\
+QE $M_{2}$ (m=20, $\lambda$=1.0) & 0.7063$^{\blacktriangle}$ & 0.6669$^{\blacktriangle}$ & 0.5229$^{\blacktriangle}$ & 0.0129 & n.s. \\
+QE GN (m=20, $\lambda$=0.5) & 0.5844 & 0.6116 & 0.4211 & 0.9506 & n.s. \\
+QE $M_{2s}$ (m=20, $\lambda$=1.0) $^{\star}$ & 0.7281$^{\blacktriangle}$ & 0.6706$^{\blacktriangle}$ & 0.5263$^{\blacktriangle}$ & 0.0093 & n.s. \\
+\midrule
+Hybrid $M_{1}$ ($\alpha$=0.0) & 0.6844$^{\blacktriangle}$ & 0.6922$^{\blacktriangle}$ & 0.5451$^{\blacktriangle}$ & 0.0003 & sig. \\
+Hybrid $M_{2}$ ($\alpha$=0.0) & 0.6812$^{\blacktriangle}$ & 0.7025$^{\blacktriangle}$ & 0.5482$^{\blacktriangle}$ & 0.0013 & sig. \\
+Hybrid GN ($\alpha$=0.4) & 0.6687$^{\blacktriangle}$ & 0.6412 & 0.4714$^{\blacktriangle}$ & 0.0200 & n.s. \\
+Hybrid $M_{2s}$ ($\alpha$=0.0) $^{\star}$ & 0.6656 & 0.6928$^{\blacktriangle}$ & 0.5363$^{\blacktriangle}$ & 0.0017 & sig. \\
+\midrule
+RRF $M_{1}$ & 0.6656$^{\blacktriangle}$ & 0.6450$^{\blacktriangle}$ & 0.4773$^{\blacktriangle}$ & 0.0005 & sig. \\
+RRF $M_{2}$ & 0.6781$^{\blacktriangle}$ & 0.6541$^{\blacktriangle}$ & 0.4814$^{\blacktriangle}$ & 0.0002 & sig. \\
+RRF GN & 0.6500$^{\blacktriangle}$ & 0.6144 & 0.4391 & 0.2776 & n.s. \\
+RRF $M_{2s}$ $^{\star}$ & 0.6438 & 0.6466$^{\blacktriangle}$ & 0.4758$^{\blacktriangle}$ & 0.0016 & sig. \\
+\midrule
+BM25 (phrase tokens) $^{\star}$ & 0.6031 & 0.6081 & 0.4332 & 0.3139 & n.s. \\
+Dense $M_{1p}$ (phrases) $^{\star}$ & 0.7562$^{\blacktriangle}$ & 0.7512$^{\blacktriangle}$ & 0.6147$^{\blacktriangle}$ & <0.0001 & sig. \\
+Dense $M_{2p}$ (phrases) $^{\star}$ & 0.7531$^{\blacktriangle}$ & 0.7781$^{\blacktriangle}$ & 0.6412$^{\blacktriangle}$ & <0.0001 & sig. \\
+Dense GN (phrases) $^{\star}$ & 0.6812$^{\blacktriangle}$ & 0.6869$^{\blacktriangle}$ & 0.5226$^{\blacktriangle}$ & 0.0087 & n.s. \\
+QE $M_{1p}$ (phrases, m=10, $\lambda$=1.0) $^{\star}$ & 0.7063$^{\blacktriangle}$ & 0.6797$^{\blacktriangle}$ & 0.5382$^{\blacktriangle}$ & <0.0001 & sig. \\
+QE $M_{2p}$ (phrases, m=20, $\lambda$=1.0) $^{\star}$ & 0.7281$^{\blacktriangle}$ & 0.6688$^{\blacktriangle}$ & 0.5204$^{\blacktriangle}$ & <0.0001 & sig. \\
+QE GN (phrases, m=20, $\lambda$=0.5) $^{\star}$ & 0.6188 & 0.6312 & 0.4415 & 0.4447 & n.s. \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Topic queries on $C_2$ (32 queries).}
+\label{tab:mainTC2}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrr}
+\toprule
+System & P@10 & P@100 & MAP@100 & $p$ (MAP@100) & Holm \\
+\midrule
+TF-IDF & 0.7094$^{\blacktriangledown}$ & 0.6697 & 0.5171 & 0.6175 & n.s. \\
+BM25 & 0.7594 & 0.6772 & 0.5240 & -- & -- \\
+\midrule
+Dense $M_{1}$ & 0.7688 & 0.7484$^{\blacktriangle}$ & 0.6292$^{\blacktriangle}$ & 0.0061 & n.s. \\
+Dense $M_{2}$ & 0.7844 & 0.7462$^{\blacktriangle}$ & 0.6261$^{\blacktriangle}$ & 0.0175 & n.s. \\
+Dense $M_{2s}$ & 0.7500 & 0.7453$^{\blacktriangle}$ & 0.6193$^{\blacktriangle}$ & 0.0213 & n.s. \\
+Dense GN & 0.6719$^{\blacktriangledown}$ & 0.6569 & 0.4956 & 0.4481 & n.s. \\
+\midrule
+Dense-SIF $M_{1}$ $^{\star}$ & 0.7562 & 0.7481$^{\blacktriangle}$ & 0.6225$^{\blacktriangle}$ & 0.0049 & n.s. \\
+Dense-SIF $M_{2}$ $^{\star}$ & 0.7781 & 0.7472$^{\blacktriangle}$ & 0.6238$^{\blacktriangle}$ & 0.0114 & n.s. \\
+Dense-SIF $M_{2s}$ $^{\star}$ & 0.7656 & 0.7469$^{\blacktriangle}$ & 0.6185$^{\blacktriangle}$ & 0.0130 & n.s. \\
+Dense-SIF GN $^{\star}$ & 0.7000 & 0.6653 & 0.5162 & 0.8229 & n.s. \\
+\midrule
+QE $M_{1}$ (m=20, $\lambda$=1.0) & 0.7500 & 0.7362$^{\blacktriangle}$ & 0.6062$^{\blacktriangle}$ & 0.0477 & n.s. \\
+QE $M_{2}$ (m=20, $\lambda$=1.0) & 0.7844 & 0.7519$^{\blacktriangle}$ & 0.6362$^{\blacktriangle}$ & 0.0046 & n.s. \\
+QE GN (m=20, $\lambda$=0.5) & 0.6406$^{\blacktriangledown}$ & 0.6741 & 0.4989 & 0.4961 & n.s. \\
+QE $M_{2s}$ (m=20, $\lambda$=1.0) $^{\star}$ & 0.8000 & 0.7475$^{\blacktriangle}$ & 0.6367$^{\blacktriangle}$ & 0.0047 & n.s. \\
+\midrule
+Hybrid $M_{1}$ ($\alpha$=0.0) & 0.7688 & 0.7484$^{\blacktriangle}$ & 0.6292$^{\blacktriangle}$ & 0.0061 & n.s. \\
+Hybrid $M_{2}$ ($\alpha$=0.0) & 0.7844 & 0.7462$^{\blacktriangle}$ & 0.6261$^{\blacktriangle}$ & 0.0175 & n.s. \\
+Hybrid GN ($\alpha$=0.4) & 0.7594 & 0.6997 & 0.5418 & 0.4745 & n.s. \\
+Hybrid $M_{2s}$ ($\alpha$=0.0) $^{\star}$ & 0.7500 & 0.7453$^{\blacktriangle}$ & 0.6193$^{\blacktriangle}$ & 0.0213 & n.s. \\
+\midrule
+RRF $M_{1}$ & 0.8125 & 0.7238$^{\blacktriangle}$ & 0.5854$^{\blacktriangle}$ & 0.0025 & n.s. \\
+RRF $M_{2}$ & 0.7781 & 0.7194$^{\blacktriangle}$ & 0.5801$^{\blacktriangle}$ & 0.0132 & n.s. \\
+RRF GN & 0.7594 & 0.6687 & 0.5156 & 0.6714 & n.s. \\
+RRF $M_{2s}$ $^{\star}$ & 0.7750 & 0.7153$^{\blacktriangle}$ & 0.5744$^{\blacktriangle}$ & 0.0196 & n.s. \\
+\midrule
+BM25 (phrase tokens) $^{\star}$ & 0.7281 & 0.6669 & 0.5041 & 0.4736 & n.s. \\
+Dense $M_{1p}$ (phrases) $^{\star}$ & 0.7937 & 0.7788$^{\blacktriangle}$ & 0.6495$^{\blacktriangle}$ & 0.0001 & sig. \\
+Dense $M_{2p}$ (phrases) $^{\star}$ & 0.8562$^{\blacktriangle}$ & 0.8103$^{\blacktriangle}$ & 0.7061$^{\blacktriangle}$ & <0.0001 & sig. \\
+Dense GN (phrases) $^{\star}$ & 0.7031 & 0.7053 & 0.5484 & 0.5005 & n.s. \\
+QE $M_{1p}$ (phrases, m=10, $\lambda$=1.0) $^{\star}$ & 0.7750 & 0.7628$^{\blacktriangle}$ & 0.6364$^{\blacktriangle}$ & 0.0001 & sig. \\
+QE $M_{2p}$ (phrases, m=20, $\lambda$=1.0) $^{\star}$ & 0.8250 & 0.7688$^{\blacktriangle}$ & 0.6517$^{\blacktriangle}$ & <0.0001 & sig. \\
+QE GN (phrases, m=20, $\lambda$=0.5) $^{\star}$ & 0.6906 & 0.6872 & 0.5088 & 0.6913 & n.s. \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\textbf{Known-item queries.} Nothing beats BM25 significantly (MRR@10 0.830 on KI1, 0.677 on KI2). TF-IDF is significantly worse, and dense retrieval alone is much worse (0.57--0.61 on KI1, 0.42--0.49 on KI2). This makes sense: a slug is a few rare, specific words chosen to identify one article, and an averaged embedding turns them into a topic centroid, so every other article on the same topic becomes a competitor. The tuned hybrids ($\alpha$ = 0.8--0.9) and QE ($m=5$, $\lambda=0.5$) are statistically the same as BM25 (the best is the $M_{2s}$ hybrid on KI2, 0.678 vs.\ 0.677, $p=0.38$), but they add some recall (Recall@100 0.933 $\rightarrow$ 0.942 for the $M_2$ hybrid). RRF shows the trade-off most clearly: it gets the highest Recall@100 (up to 0.944) but its MRR@10 drops to 0.55--0.57 on KI2, because it gives the dense top documents as much weight as BM25's, and the dense top-1 is usually wrong for known items.
+
+\textbf{Topic queries.} Here it is the other way around. On T-C1 dense retrieval with $M_1$/$M_2$/$M_{2s}$ raises MAP@100 from 0.419 to 0.536--0.548 ($p\leq0.002$, significant also after Holm), and on T-C2 from 0.524 to 0.619--0.629 ($p$ = 0.006--0.02, not significant after Holm with only 32 queries). A one-word query like ``africa'' only matches articles that contain the word, but relevance is defined by the section, and many articles in world/africa never say ``Africa''. The centroid of the topic's vocabulary captures this. Tuning therefore picks $\alpha = 0$, so for topics the tuned hybrid is simply the dense retriever. QE with the NYT models also helps a lot (0.606--0.637 on T-C2). GN does not help on topics, because its general neighbours do not describe NYT sections. SIF and tf-idf weighting give very similar results everywhere (Section~\ref{sec:bonus}).
+
+\subsection{Tune on the past, test on the future}\label{sec:tune}
+
+For every model and query type I selected the QE setting and $\alpha$ on the $P_1$ test set (KI1 or T-C1) by the main metric and applied it unchanged to $P_2$. Table~\ref{tab:tuning} compares this with the best setting chosen on $P_2$ itself (the oracle), and Figure~\ref{fig:alpha} shows the curves against $\alpha$.
+
+\begin{table}[H]
+\centering\small
+\caption{Settings selected on $P_1$ and the gap to the $P_2$ oracle.}
+\label{tab:tuning}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lllllrlrr}
+\toprule
+Queries & Method & Model & Selected on $P_1$ & & $P_2$ score & Oracle on $P_2$ & Oracle score & Gap \\
+\midrule
+known-item & QE & $M_1$ & $m=5$, $\lambda=0.5$ & & 0.6720 & $m=5$, $\lambda=0.5$ & 0.6720 & 0 \\
+(MRR@10) & QE & $M_2$ & $m=5$, $\lambda=0.5$ & & 0.6674 & $m=5$, $\lambda=0.5$ & 0.6674 & 0 \\
+ & QE & GN & $m=10$, $\lambda=0.5$ & & 0.6770 & $m=5$, $\lambda=0.5$ & 0.6801 & 0.0031 \\
+ & QE$^\star$ & $M_{2s}$ & $m=5$, $\lambda=0.5$ & & 0.6631 & $m=5$, $\lambda=0.5$ & 0.6631 & 0 \\
+ & Hybrid & $M_1$ & $\alpha=0.8$ & & 0.6732 & $\alpha=0.9$ & 0.6773 & 0.0041 \\
+ & Hybrid & $M_2$ & $\alpha=0.8$ & & 0.6742 & $\alpha=0.9$ & 0.6805 & 0.0064 \\
+ & Hybrid & GN & $\alpha=0.9$ & & 0.6769 & $\alpha=0.9$ & 0.6769 & 0 \\
+ & Hybrid$^\star$ & $M_{2s}$ & $\alpha=0.9$ & & 0.6784 & $\alpha=0.9$ & 0.6784 & 0 \\
+\midrule
+topic & QE & $M_1$ & $m=20$, $\lambda=1.0$ & & 0.6062 & $m=20$, $\lambda=0.5$ & 0.6115 & 0.0053 \\
+(MAP@100) & QE & $M_2$ & $m=20$, $\lambda=1.0$ & & 0.6362 & $m=20$, $\lambda=1.0$ & 0.6362 & 0 \\
+ & QE & GN & $m=20$, $\lambda=0.5$ & & 0.4989 & $m=5$, $\lambda=0.5$ & 0.5110 & 0.0121 \\
+ & QE$^\star$ & $M_{2s}$ & $m=20$, $\lambda=1.0$ & & 0.6367 & $m=20$, $\lambda=0.5$ & 0.6388 & 0.0021 \\
+ & Hybrid & $M_1$ & $\alpha=0.0$ & & 0.6292 & $\alpha=0.0$ & 0.6292 & 0 \\
+ & Hybrid & $M_2$ & $\alpha=0.0$ & & 0.6261 & $\alpha=0.0$ & 0.6261 & 0 \\
+ & Hybrid & GN & $\alpha=0.4$ & & 0.5418 & $\alpha=0.6$ & 0.5455 & 0.0037 \\
+ & Hybrid$^\star$ & $M_{2s}$ & $\alpha=0.0$ & & 0.6193 & $\alpha=0.0$ & 0.6193 & 0 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{figures/alpha_curves.png}
+\caption{Linear hybrid against $\alpha$ (0 = dense only, 1 = BM25 only) on $P_1$ (solid) and $P_2$ (dashed). Left: MRR@10 on known-item queries; right: MAP@100 on topic queries. The thin vertical lines mark the $\alpha$ selected on $P_1$.}
+\label{fig:alpha}
+\end{figure}
+
+Tuning on the past worked well: every gap is at most 0.012 and 9 of the 16 settings are exactly the $P_2$ optimum. Figure~\ref{fig:alpha} shows why: the \emph{shape} of the curves is the same in both periods and only the level changes. For known-item queries MRR rises steeply and flattens from about $\alpha = 0.7$ with the maximum at 0.8--0.9; for topics MAP is highest at $\alpha = 0$ and decreases towards BM25. So the best setting depends on the type of query, which does not change over time, more than on the period. The curves are also flat near the optimum, which makes the choice robust. The only different curve is GN on topics, which has a small peak at $\alpha$ = 0.4--0.6 because GN is weak on its own and only useful as a complement to BM25. QE prefers few and weak expansion terms for known items ($m=5$, $\lambda=0.5$) and many strong ones for topics ($m=20$, $\lambda=1$), again in both periods. Note that the $P_1$ rows of the main tables use settings selected on the same queries, so they are slightly optimistic; the $P_2$ rows are a real out-of-time test.
+
+\subsection{Temporal generalisation}
+
+Raw scores cannot be compared directly across periods, because KI2 is much harder than KI1 for every system, including BM25 (0.830 vs.\ 0.677), as explained in Part~1. So Table~\ref{tab:temporal} also gives the difference to BM25 on the same test set, and Table~\ref{tab:temptests} compares models on the same queries.
+
+\begin{table}[H]
+\centering\small
+\caption{Test period $\times$ model for dense retrieval and QE (main metric; difference to BM25 in brackets).}
+\label{tab:temporal}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrr}
+\toprule
+ & KI1 MRR@10 & KI2 MRR@10 & T-C1 MAP@100 & T-C2 MAP@100 \\
+\midrule
+BM25 & 0.8301 & 0.6767 & 0.4191 & 0.5240 \\
+Dense $M_1$ & 0.6024 ($-0.228$) & 0.4251 ($-0.252$) & 0.5451 ($+0.126$) & 0.6292 ($+0.105$) \\
+Dense $M_2$ & 0.6131 ($-0.217$) & \textbf{0.4626} ($-0.214$) & 0.5482 ($+0.129$) & 0.6261 ($+0.102$) \\
+Dense $M_{2s}$ & 0.5732 ($-0.257$) & 0.4558 ($-0.221$) & 0.5363 ($+0.117$) & 0.6193 ($+0.095$) \\
+Dense GN & 0.5934 ($-0.237$) & 0.4218 ($-0.255$) & 0.4612 ($+0.042$) & 0.4956 ($-0.028$) \\
+\midrule
+QE $M_1$ & 0.8261 ($-0.004$) & 0.6720 ($-0.005$) & 0.5353 ($+0.116$) & 0.6062 ($+0.082$) \\
+QE $M_2$ & 0.8297 ($-0.000$) & 0.6674 ($-0.009$) & 0.5229 ($+0.104$) & 0.6362 ($+0.112$) \\
+QE GN & 0.8291 ($-0.001$) & 0.6770 ($+0.000$) & 0.4211 ($+0.002$) & 0.4989 ($-0.025$) \\
+QE $M_{2s}^\star$ & 0.8292 ($-0.001$) & 0.6631 ($-0.014$) & 0.5263 ($+0.107$) & 0.6367 ($+0.113$) \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Paired comparisons of dense models on the same queries (randomisation test).}
+\label{tab:temptests}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrr}
+\toprule
+Question & Test set & Difference & $p$ & Queries \\
+\midrule
+Does $M_2$ lose anything on $P_1$? ($M_2-M_1$) & KI1 / T-C1 & $+0.011$ / $+0.003$ & 0.13 / 0.89 & 1,000 / 32 \\
+Does $M_2$ gain on $P_2$? ($M_2-M_1$) & KI2 / T-C2 & $\mathbf{+0.037}$ / $-0.003$ & \textbf{$<$0.0001} / 0.91 & 1,000 / 32 \\
+Continued vs.\ scratch ($M_2-M_{2s}$) & KI1 / KI2 & $\mathbf{+0.040}$ / $+0.007$ & \textbf{$<$0.0001} / 0.24 & 1,000 \\
+ & T-C1 / T-C2 & $+0.012$ / $+0.007$ & 0.07 / 0.28 & 32 \\
+NYT model vs.\ GN ($M_2-$GN) & KI2 & $\mathbf{+0.041}$ & \textbf{$<$0.0001} & 1,000 \\
+\quad ($M_1-$GN) & T-C1 / T-C2 & $+0.084$ / $+0.134$ & 0.008 / $<$0.0001 & 32 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{figures/per_year.png}
+\caption{Dense-retrieval MRR@10 per publication year of the target (left: KI2, right: KI1, which only has queries from 2005--06 and 2011--14). BM25 is shown to separate model effects from query difficulty; $n$ = queries per year.}
+\label{fig:peryear}
+\end{figure}
+
+\textbf{Does each model do better on its own period?} For known-item search, yes for the models that saw $P_2$ text, and the effect grows with time. On KI2, $M_2$ (0.463) and $M_{2s}$ (0.456) beat $M_1$ (0.425) and GN (0.422), and $M_2-M_1$ = $+0.037$ is highly significant. Figure~\ref{fig:peryear} shows when the gap opens: in 2015--2017 $M_1$ is as good as $M_2$ (differences $+0.017$, $+0.014$, $-0.012$), but from 2018 on $M_1$ is behind in every year (between $+0.04$ and $+0.08$). The first $P_2$ years still use the old vocabulary, and the later ones bring words $M_1$ does not know (Section~\ref{sec:newwords}). On KI1, $M_1$ is not better than $M_2$, because $M_2$ is $M_1$ plus more training. For topic queries there is no period effect at all ($M_1$ and $M_2$ within 0.003 MAP on both sets); section vocabulary like \emph{baseball} or \emph{europe} is stable, like the control words in Part~2.
+
+\textbf{Does continued training lose anything on $P_1$?} No. $M_2$ is even slightly better than $M_1$ on KI1 ($+0.011$, n.s.) and on T-C1 ($+0.003$, n.s.), and per year it is within 0.004 of $M_1$ or clearly better (2005: $+0.048$, 2011: $+0.035$). I think there are three reasons: $M_2$ keeps all of $M_1$'s words (including the stale ones), the stable core vocabulary that carries most of the retrieval signal barely moves, and the extra 30M tokens of news improve the vectors of words frequent in both periods.
+
+\textbf{$M_2$ vs.\ $M_{2s}$.} On $P_2$ they are equivalent ($+0.007$ on KI2, $+0.007$ on T-C2, both n.s.), but on $P_1$ $M_2$ is clearly better ($+0.040$ on KI1), since $M_{2s}$ never saw $P_1$ text and misses older names. So continued training gives one model that is as good as a fresh $P_2$ model on $P_2$ and not worse than $M_1$ on $P_1$.
+
+\subsection{Per-query analysis}
+
+\subsubsection*{(a) Queries with words that $M_1$ does not know but $M_2$ does}\label{sec:newwords}
+
+113 of the 1,000 KI2 queries (11.3\%) contain at least one such word. The most frequent are \emph{coronavirus} (21 queries), \emph{covid} (8), \emph{tiktok} (4), \emph{omicron} (3) and \emph{chatbot, houthis, zelensky, openai, brexit, gershkovich, macron} (2 each), plus many new names.
+
+\begin{table}[H]
+\centering\small
+\caption{Dense $M_1$ vs.\ $M_2$ on KI2 queries with and without a new word (MRR@10; paired randomisation test within each group, permutation test for the difference between groups).}
+\label{tab:newwords}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrr}
+\toprule
+Queries & $n$ & BM25 & Dense $M_1$ & Dense $M_2$ & $M_2-M_1$ & $p$ \\
+\midrule
+with a new word & 113 & 0.622 & 0.271 & 0.462 & $\mathbf{+0.191}$ & $<$0.0001 \\
+without & 887 & 0.684 & 0.445 & 0.463 & $+0.018$ & 0.015 \\
+all & 1,000 & 0.677 & 0.425 & 0.463 & $+0.037$ & $<$0.0001 \\
+difference between the two groups & & & & & $+0.173$ & $<$0.0001 \\
+\midrule
+Recall@100, with a new word & 113 & 0.929 & 0.681 & 0.841 & $+0.159$ & 0.0002 \\
+Recall@100, without & 887 & 0.934 & 0.847 & 0.853 & $+0.007$ & 0.51 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+This is where continued training pays off. $M_2$ improves MRR@10 by 0.19 on these queries, about ten times its gain on the others, and more than half (57\%) of $M_2$'s total gain on KI2 comes from these 11\% of queries. $M_1$ has to embed such a query without its most specific word: it drops \emph{coronavirus} from ``india lockdown coronavirus'' and \emph{gershkovich} from ``trump evan gershkovich putin'' and is left with general words. BM25 is almost equally good on both groups (0.62 vs.\ 0.68), so these queries are not simply easy; the gain is a model effect. Some examples (rank of the target under $M_1$ $\rightarrow$ $M_2$, 0 = not in the top 100): \emph{strzok} (11 $\rightarrow$ 1), \emph{gabbard} (46 $\rightarrow$ 1), \emph{mnuchin} (20 $\rightarrow$ 1), \emph{chatbot} in ``vacation travel chatbot booking'' (27 $\rightarrow$ 1), \emph{kishida} (0 $\rightarrow$ 1). It is not always positive: 47 queries improve and 7 get worse. For ``kyrsten sinema senate seat republican mark lamb'' (1 $\rightarrow$ 7), $M_1$ found the target from the other words, while $M_2$'s vector for \emph{sinema} pulls the query towards all the other Sinema articles.
+
+\subsubsection*{(b) Link to Part 2: queries with drifted words}
+
+I first used the ten most drifted words of Part~2 (\emph{zoom, pence, ai, distancing, meta, booster, variant, lockdown, podcast, mask}), but only 6 KI2 queries contain one of them (and no KI1 query). To get a larger sample I also used the top 20 (which adds \emph{trump, delta, stream, unicorn, tweet, streaming, quarantine, app, remote, chair}), and a vocabulary-wide measure: the drift of a query is $1-\min\coscont$ over its words.
+
+\begin{table}[H]
+\centering\small
+\caption{Dense $M_1$ vs.\ $M_2$ on KI2 by drift (MRR@10, paired randomisation test).}
+\label{tab:driftq}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrrr}
+\toprule
+Group of KI2 queries & $n$ & BM25 & Dense $M_1$ & Dense $M_2$ & $M_2-M_1$ & $p$ \\
+\midrule
+contains a top-10 drifted word & 6 & 0.792 & 0.250 & 0.417 & $+0.167$ & 0.50 \\
+contains a top-20 drifted word & 80 & 0.483 & 0.248 & 0.285 & $+0.038$ & 0.13 \\
+no top-20 drifted word & 920 & 0.694 & 0.441 & 0.478 & $+0.037$ & $<$0.0001 \\
+\midrule
+query drift Q1 (least, 0.08--0.29) & 250 & 0.682 & 0.387 & 0.435 & $+0.048$ & 0.001 \\
+Q2 (0.29--0.34) & 250 & 0.675 & 0.436 & 0.471 & $+0.035$ & 0.025 \\
+Q3 (0.34--0.43) & 250 & 0.738 & 0.513 & 0.549 & $+0.036$ & 0.024 \\
+Q4 (most, 0.43--0.91) & 250 & 0.612 & 0.364 & 0.396 & $+0.032$ & 0.053 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+The answer is mostly negative (Table~\ref{tab:driftq}). The six queries with a top-10 word all move in $M_2$'s favour or stay equal (e.g.\ \emph{ai} in ``anthropic ai claude chatbot'': rank 30 $\rightarrow$ 2, \emph{pence} in ``mike pence afghanistan'': 42 $\rightarrow$ 12), but six queries are far too few ($p=0.50$). With the top 20 there are 80 queries (most of them contain \emph{trump}); they are much harder for every system (BM25 0.48), but $M_2$'s gain on them ($+0.038$) is exactly the same as on the other queries ($+0.037$). The quartiles show the same: the gain is about $+0.03$ to $+0.05$ in every quartile, and the query drift does not correlate with the gain (Spearman $\rho=-0.02$, $p=0.55$ on KI2; $\rho=-0.01$, $p=0.84$ on KI1). I see two reasons. First, the most drifted word of a query is usually a rare name, and Part~2 showed that the drift of rare words is dominated by frequency noise. Second, in known-item queries the drifted word is often not the deciding one (``mike pence afghanistan'' is also found through \emph{mike} and \emph{afghanistan}). So the meaning changes found in Part~2 do matter for the few queries that contain them, but the effect that really matters for retrieval is the new vocabulary of (a).
+
+\subsubsection*{(c) Per-topic results on $C_2$}
+
+QE uses the topic setting selected in Section~\ref{sec:tune} ($m=20$, $\lambda=1.0$ for both models). On average BM25 gets 0.524, QE-$M_1$ 0.606 and QE-$M_2$ 0.636, and QE-$M_2$ is better than BM25 on 25 of the 32 topics (Table~\ref{tab:pertopic}). ``Where $M_2$ helps'' can be read in two ways, compared with BM25 or compared with QE-$M_1$, so I discuss both, with all 20 expansion terms (Tables~\ref{tab:expbm25} and~\ref{tab:expm1}).
+
+\begin{table}[H]
+\centering\small
+\caption{Per-topic MAP@100 on $C_2$, sorted by QE-$M_2$ $-$ BM25.}
+\label{tab:pertopic}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrrr}
+\toprule
+Topic & BM25 & QE $M_1$ & QE $M_2$ & QE $M_2-$BM25 & QE $M_2-$QE $M_1$ \\
+\midrule
+T09 europe & 0.339 & 0.766 & 0.921 & $+$0.582 & $+$0.155 \\
+T01 africa & 0.283 & 0.766 & 0.751 & $+$0.469 & $-$0.014 \\
+T13 golf & 0.506 & 0.913 & 0.936 & $+$0.430 & $+$0.023 \\
+T20 music & 0.479 & 0.594 & 0.909 & $+$0.430 & $+$0.315 \\
+T08 economy & 0.299 & 0.610 & 0.692 & $+$0.393 & $+$0.082 \\
+T21 olympics & 0.414 & 0.713 & 0.712 & $+$0.298 & $-$0.001 \\
+T27 technology & 0.547 & 0.619 & 0.843 & $+$0.295 & $+$0.224 \\
+T04 baseball & 0.671 & 0.949 & 0.962 & $+$0.291 & $+$0.013 \\
+T31 travel & 0.735 & 1.000 & 0.975 & $+$0.240 & $-$0.025 \\
+T11 food & 0.217 & 0.186 & 0.449 & $+$0.232 & $+$0.263 \\
+T28 television & 0.127 & 0.133 & 0.317 & $+$0.191 & $+$0.184 \\
+T26 soccer & 0.506 & 0.754 & 0.632 & $+$0.125 & $-$0.122 \\
+T15 hockey & 0.627 & 0.803 & 0.730 & $+$0.103 & $-$0.073 \\
+T03 asia & 0.277 & 0.473 & 0.376 & $+$0.099 & $-$0.097 \\
+T07 dance & 0.904 & 0.958 & 0.986 & $+$0.083 & $+$0.029 \\
+T29 tennis & 0.870 & 0.943 & 0.918 & $+$0.048 & $-$0.025 \\
+T02 art & 0.860 & 0.913 & 0.905 & $+$0.046 & $-$0.007 \\
+T06 books & 0.877 & 0.729 & 0.915 & $+$0.038 & $+$0.186 \\
+T19 movies & 0.386 & 0.755 & 0.422 & $+$0.036 & $-$0.333 \\
+T32 weddings & 0.718 & 0.584 & 0.754 & $+$0.036 & $+$0.170 \\
+T14 health & 0.190 & 0.092 & 0.219 & $+$0.029 & $+$0.127 \\
+T23 politics & 0.933 & 0.289 & 0.959 & $+$0.026 & $+$0.670 \\
+T18 middle east & 0.268 & 0.159 & 0.277 & $+$0.009 & $+$0.118 \\
+T12 football & 0.742 & 0.856 & 0.750 & $+$0.008 & $-$0.105 \\
+T05 basketball & 0.373 & 0.428 & 0.375 & $+$0.002 & $-$0.053 \\
+T10 fashion & 0.884 & 0.800 & 0.875 & $-$0.009 & $+$0.075 \\
+T22 personal finance & 0.140 & 0.147 & 0.095 & $-$0.045 & $-$0.052 \\
+T25 science & 0.313 & 0.158 & 0.232 & $-$0.082 & $+$0.074 \\
+T30 theater & 0.755 & 0.884 & 0.633 & $-$0.121 & $-$0.250 \\
+T24 real estate & 0.676 & 0.616 & 0.537 & $-$0.139 & $-$0.079 \\
+T16 latin america & 0.426 & 0.433 & 0.287 & $-$0.139 & $-$0.146 \\
+T17 media & 0.426 & 0.375 & 0.012 & $-$0.414 & $-$0.363 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{The three topics where QE-$M_2$ helps most and hurts most compared with BM25, with all 20 expansion terms.}
+\label{tab:expbm25}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lp{0.88\textwidth}}
+\toprule
+\multicolumn{2}{l}{\textbf{europe} (BM25 0.339, QE-M1 0.766, QE-M2 0.921)} \\
+M1 & asia, germany, european, britain, russia, europes, eu, africa, countries, italy, france, japan, estonia, canada, latvias, continent, china, brussels, europeans, overcapacity \\
+M2 & germany, asia, europes, britain, european, continent, baltics, eu, poland, brussels, countries, europeans, islamization, balkans, africa, greece, france, decouple, bloc, hungary \\ \addlinespace
+\multicolumn{2}{l}{\textbf{africa} (BM25 0.283, QE-M1 0.766, QE-M2 0.751)} \\
+M1 & saharan, lesotho, africas, africans, marikana, durban, african, asia, uganda, lilongwe, tanzania, botswana, soweto, pretoria, zimbabwe, south, swaziland, sudan, mali, johannesburg \\
+M2 & african, saharan, africas, stellenbosch, sahel, lesotho, botswana, asia, eswatini, oceania, tanzania, south, swaziland, pretoria, soweto, marikana, johannesburg, kenya, africans, ghana \\ \addlinespace
+\multicolumn{2}{l}{\textbf{golf} (BM25 0.506, QE-M1 0.913, QE-M2 0.936)} \\
+M1 & baltusrol, troon, birkdale, tennis, pga, mickelson, muirfield, wequassett, kiawah, golfers, els, woods, tpc, golfing, golfer, winged, pebble, doral, bandon, nicklaus \\
+M2 & pga, hazeltine, golfers, bedminster, mickelson, troon, baltusrol, muirfield, portrush, liv, turnberry, tpc, doral, augusta, golfs, dechambeau, mcilroy, sawgrass, koepka, golfing \\ \addlinespace
+\multicolumn{2}{l}{\textbf{media} (BM25 0.426, QE-M1 0.375, QE-M2 0.012)} \\
+M1 & medias, mashable, sina, multichannel, hyperlocal, interactivecorp, chernin, digitas, gigaom, decoder, dillers, intermix, astral, cumulus, kantar, bonnier, malones, interactivity, geffens, tencent \\
+M2 & social, medias, weibo, twitter, gab, hyperpartisan, outlets, microblogging, microblog, parler, rappler, bluesky, hashtags, news, mashable, nexstar, muzzling, internet, television, tiktok \\ \addlinespace
+\multicolumn{2}{l}{\textbf{latin america} (BM25 0.426, QE-M1 0.433, QE-M2 0.287)} \\
+M1 & americas, ferrera, spaceport, bookexpo, europe, libertadores, wgn, jbs, africa, caribbean, canaans, mexican, brazil, banc, colombia, microloans, barinas, asia, leftward, venezuela \\
+M2 & centenario, americas, oceania, gambinos, africa, asia, ferrera, europe, romani, colombia, anglophone, baratunde, copa, saharan, reggaeton, peru, diasporic, chicano, caribbean, reframes \\ \addlinespace
+\multicolumn{2}{l}{\textbf{real estate} (BM25 0.676, QE-M1 0.616, QE-M2 0.537)} \\
+M1 & redfin, savills, appraiser, trulia, coldwell, realty, sjp, appraisers, brokers, property, cushman, durst, executors, wolffer, developer, tishman, zillow, megadeal, pariahs, trusts \\
+M2 & transactions, commercial, savills, property, redfin, trulia, developer, housewives, wolffer, kamin, executors, appraisers, zillow, sjp, evergrande, appraiser, aby, franchiser, executor, ultraluxury \\ \addlinespace
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\textbf{Compared with BM25.} The geographic topics gain the most (\emph{europe} 0.339 $\rightarrow$ 0.921, \emph{africa} 0.283 $\rightarrow$ 0.751) because relevance is defined by the section: articles in world/europe are about Germany, Poland or Brussels and often never say ``Europe'', and the expansion adds exactly these countries and institutions. $M_2$'s list is the more recent one (\emph{baltics, poland, hungary, balkans}) and beats $M_1$ by 0.155 on \emph{europe}, while for \emph{africa} both are equal because the country names did not change. For \emph{golf} the expansion adds courses and players, and $M_2$ has the $P_2$ names (\emph{portrush, liv, dechambeau, koepka, mcilroy}). On the other side, \emph{media} (business/media) drops from 0.426 to 0.012, which is a clear case of semantic drift breaking QE: in $P_2$ \emph{media} mostly means social media, so the expansion is \emph{social, twitter, weibo, gab, parler, \ldots}. These words occur mostly in technology and politics articles (\emph{social} appears in 4,956 $C_2$ documents, of which 966 technology and 850 politics; only 104 of the 1,902 documents with \emph{twitter} are in media), and with 20 terms at $\lambda=1$ they push the original term away. The meaning of the topic name changed while the section did not. \emph{latin america} and \emph{real estate} fail because the two words are averaged separately: \emph{latin} + \emph{america} gives Latin music and US-Latino culture (\emph{gambinos, reggaeton, chicano}), and \emph{real} + \emph{estate} attracts \emph{housewives} (The Real Housewives) and \emph{executors}. The phrase bonus fixes exactly this.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{The topics where QE-$M_2$ helps most and hurts most compared with QE-$M_1$ (\emph{media} is in Table~\ref{tab:expbm25}), with all 20 expansion terms.}
+\label{tab:expm1}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lp{0.88\textwidth}}
+\toprule
+\multicolumn{2}{l}{\textbf{politics} (BM25 0.933, QE-M1 0.289, QE-M2 0.959)} \\
+M1 & political, polarization, politicians, schisms, libertarianism, 5b, partisanship, nihilism, undertones, rightward, discourse, reactionary, religion, deciders, commentariat, ideologies, christianitys, incivility, divisiveness, kingmaker \\
+M2 & lerer, corasaniti, divisiveness, discourse, political, astead, tribalism, cronyism, centrism, crosscurrents, kingmakers, punditocracy, evangelicalism, libertarianism, latinx, idiocy, hustings, deciders, revisionism, brutalism \\ \addlinespace
+\multicolumn{2}{l}{\textbf{music} (BM25 0.479, QE-M1 0.594, QE-M2 0.909)} \\
+M1 & edm, rdio, classical, vevo, musics, soundcloud, iheartradio, songs, emusic, synthesizer, electronica, choral, wigmore, klezmer, wqxr, itunes, downloads, sfjazz, airplay, mixtapes \\
+M2 & classical, musics, afrobeats, electronica, edm, harpsichord, jazz, orchestral, sugarland, octet, pop, songs, mitski, hyperpop, radioheads, zoladz, vivaldi, rameau, discography, globalfest \\ \addlinespace
+\multicolumn{2}{l}{\textbf{food} (BM25 0.217, QE-M1 0.186, QE-M2 0.449)} \\
+M1 & pantries, nutritious, nutrition, seafood, gourmet, meat, rations, healthful, foodstuffs, meals, meats, eataly, adulterated, grocery, kimchi, snack, cravings, eat, kfc, cookers \\
+M2 & foodstuffs, pantries, takeout, ceviches, snacks, craveable, tinned, meals, nutritious, beverage, nourishing, izakaya, uneaten, agern, pantry, recipes, nutrition, foods, eat, hawker \\ \addlinespace
+\multicolumn{2}{l}{\textbf{movies} (BM25 0.386, QE-M1 0.755, QE-M2 0.422)} \\
+M1 & films, movie, film, serials, sequels, screenplays, horror, documentaries, melodramas, blockbusters, incredibles, moviemakers, auteurs, westerns, cinema, grindhouse, whedon, kurosawa, slasher, dvds \\
+M2 & films, netflix, movie, documentaries, horror, film, comedies, flicks, blaxploitation, tv, adaptations, filmgoers, kurosawa, mubi, epix, midsommar, filmmakers, babygirl, streaming, frights \\ \addlinespace
+\multicolumn{2}{l}{\textbf{theater} (BM25 0.755, QE-M1 0.884, QE-M2 0.633)} \\
+M1 & folksbiene, rattlestick, fontanne, steppenwolf, nederlander, theaters, belasco, 59e59, mcc, roundabout, theatre, pels, lunt, longacre, ahmanson, lct3, aristophanes, cort, minetta, thalia \\
+M2 & folksbiene, rattlestick, theaters, theatre, steppenwolf, roundabout, fontanne, mcc, belasco, nederlander, lunt, longacre, mccraney, lct3, hispanico, 59e59, ballet, lyceum, ahmanson, productions \\ \addlinespace
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\textbf{Compared with QE-$M_1$.} The largest gain is \emph{politics} (0.289 $\rightarrow$ 0.959). $M_1$'s expansion is abstract vocabulary (\emph{polarization, libertarianism, nihilism}) that occurs in opinion pieces everywhere, while $M_2$'s contains \emph{lerer} and \emph{corasaniti}, two NYT politics reporters. I checked this in the collection: \emph{lerer} occurs in 249 $C_2$ documents, all of them in us/politics (the ``On Politics with Lisa Lerer'' newsletter). So this gain comes from an editorial artefact rather than from semantics and would not transfer to another archive. For \emph{music} (0.594 $\rightarrow$ 0.909) the two models see different sides of the word: $M_1$'s expansion is about music services and distribution (\emph{rdio, vevo, soundcloud, iheartradio, itunes, downloads}), which are mostly business and technology articles, while $M_2$'s consists of genres and artists (\emph{classical, afrobeats, jazz, orchestral, mitski, vivaldi}), the vocabulary of music criticism in arts/music. \emph{food} (0.186 $\rightarrow$ 0.449) is similar: $M_1$ expands towards nutrition and food aid (\emph{pantries, rations, adulterated, foodstuffs}), $M_2$ towards eating out (\emph{takeout, ceviches, izakaya, recipes, hawker}), which matches the \emph{dining} section much better. On the negative side, besides \emph{media}, \emph{movies} drops from 0.755 to 0.422: in $P_2$ its neighbourhood includes \emph{netflix, tv, streaming, epix}, so the expansion also retrieves television and streaming articles instead of only the movies section. \emph{theater} drops from 0.884 to 0.634 although the two lists are almost the same theatre names; $M_2$'s adds \emph{ballet} (the dance section) and the general word \emph{productions}. That a few terms can cost 0.25 MAP shows how sensitive QE with $m=20$ and $\lambda=1$ is. In general, QE helps when the expansion lists the sub-topics a section consists of (countries, players, genres) and hurts when the topic name is ambiguous in the period or consists of two words.
+
+\subsubsection*{(d) Known-item queries where the hybrid wins or loses}
+
+I used the tuned $M_2$ hybrid on KI2 ($\alpha=0.8$) and picked the queries with the largest differences in RR@10 (Table~\ref{tab:hybex}).
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Three wins and three losses of the hybrid compared with BM25 (target rank; 0 = not in the top 100; ``terms'' = query terms that occur in the target).}
+\label{tab:hybex}
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{l>{\raggedright\arraybackslash}p{0.25\textwidth}rrrr>{\raggedright\arraybackslash}p{0.33\textwidth}}
+\toprule
+ & Query & BM25 & Hybrid & Dense & Terms & Target (headline) \\
+\midrule
+win & new york knicks coach derek fisher & 4 & 1 & 1 & 4/6 & Derek Fisher Says Knicks Were `Much Better' Under Him \\
+win & trump fundraising conviction & 3 & 1 & 2 & 2/3 & Trump and R.N.C. Announce \$141 Million Haul in May \\
+win & swimming lions legged & 3 & 1 & 1 & 2/3 & Why a 3-Legged Lion and His Brother Swam Across a Crocodile-Filled River \\
+\midrule
+loss & frieze london fashion & 1 & 4 & 29 & 3/3 & Has Frieze Become an Unofficial Fashion Week? \\
+loss & max scherzer trade mets rangers & 1 & 3 & 0 & 5/5 & The Mets Trade a Star and Embrace the Future \\
+loss & harry potter tiktok & 1 & 3 & 52 & 3/3 & `Harry Potter' and the Prisoners of Quarantine \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+In all three wins the target does not contain every query term, so BM25 prefers other articles that match the words better. For ``trump fundraising conviction'' the article says \emph{haul} instead of \emph{fundraising}, and BM25's first result is an article about Trump pardoning Muhammad Ali, whose conviction was overturned; it matches \emph{trump} and \emph{conviction} but is about something else. The dense score connects \emph{haul} and \emph{\$141 million} with fundraising. ``swimming lions legged'' is a pure vocabulary mismatch (the text says \emph{swam} and \emph{3-Legged}), and BM25 ranks an article about sea lions first. In all three losses the target contains all query terms and BM25 already had it at rank 1, so the dense part can only add topical competitors: other Frieze art-fair articles, another Scherzer article (dense does not find the target at all because many Mets/Scherzer articles have almost the same centroid), and other Harry Potter articles. This is the general pattern: when all query terms are present, the exact match is the strongest evidence and semantics only adds noise. With $\alpha=0.8$ the wins and losses roughly cancel, which matches Table~\ref{tab:mainKI2}.
+
+\subsection{Takeaways}
+
+\textbf{When did semantic signals help?} In my experiments they helped when relevance is broader than the words of the query. For topic queries, where relevance is a whole section, dense retrieval and QE with NYT-trained embeddings improved MAP@100 by about 0.10--0.13 over BM25, and phrase-aware embeddings by up to 0.18. They did not help for known-item queries, which are precise lexical fingerprints: BM25 was never beaten significantly, dense retrieval alone lost about 0.22 MRR@10, and QE, the tuned hybrid and the query-dependent $\alpha$ were at best equal. The decade of training mattered, but only where the vocabulary changed: on 2015--2025 known-item queries the models that saw $P_2$ text were significantly better (+0.04), mostly because of queries with new words and from 2018 on. Generic GN embeddings were the weakest choice for this archive, and drift can actively hurt (the \emph{media} topic).
+
+\textbf{What would I deploy?} For a keyword search box over a news archive I would use BM25, possibly with a light hybrid re-ranking with a high BM25 weight ($\alpha$ around 0.8--0.9). It ties BM25 at the top, gives slightly better recall, and users of a search box type distinctive words and expect them in the results; BM25 is also about ten times cheaper. I would not use pure dense retrieval or RRF there. For a ``more articles on this topic'' feature I would use dense retrieval with an in-domain, continuously trained embedding (ideally with phrases), because the task is topical similarity, where it beat BM25 by 10--18 MAP points and a generic model by 13 points. For topic names that are ambiguous in the current period (like \emph{media}) a small lexical component would be a useful safeguard.
+
+\textbf{How often to retrain?} I would use continued training rather than training from scratch, since $M_2$ was as good as $M_{2s}$ on new data and better on old data, so one model can serve the whole archive. In my data $M_1$ became measurably worse about 3--4 years after its training data ended, and the cause was mostly new vocabulary appearing suddenly with events. So I would retrain about once a year and also after big events, which is cheap (about 4 minutes for 30M tokens). To decide, I would monitor the OOV rate of recent queries (it went from 3\% to 6\% for $M_1$), the number of new frequent words, the NN@10 drift of important high-traffic terms between the current and a candidate model, and effectiveness on a fresh pseudo test collection built from recent slugs and sections as in Part~1.
+
+% =====================================================================
+\section{Bonus items}\label{sec:bonus}
+% =====================================================================
+
+I implemented all four bonus items mentioned in the grading table. They appear as rows marked $^\star$ in Tables~\ref{tab:mainKI1}--\ref{tab:mainTC2}.
+
+\subsection{SIF weighting}
+
+In \texttt{src/part3/dense.py} the dense encoder can also use smooth inverse frequency weights (Arora et al.): $w_t = tf(t,x)\cdot a/(a+p(t))$ with $a=10^{-3}$ and $p(t)$ the unigram probability in the collection. The weighted vectors are averaged, the first singular vector of the document matrix is removed from documents and queries (common component removal), and the result is normalised. SIF and tf-idf weighting gave very similar results: all differences are at most 0.024 (SIF is slightly better for $M_2$ on KI2, 0.487 vs.\ 0.463 MRR@10, and for GN on T-C2, 0.516 vs.\ 0.496 MAP@100, and slightly worse for $M_1$ on T-C2). Since I had already removed stop words, the main advantage of SIF, down-weighting function words, is mostly gone.
+
+\subsection{$M_{2s}$ in QE and the hybrid}
+
+$M_{2s}$ is included in every QE and hybrid/RRF configuration. On $P_2$ it behaves like $M_2$ (QE on T-C2 0.637 vs.\ 0.636, hybrid on KI2 0.678 vs.\ 0.674, n.s.). Alone it is the weakest dense model on KI1 because its vocabulary lacks older names, but inside QE and the hybrid this disappears (0.829 and 0.831 on KI1) because BM25 carries the known-item queries. This supports the conclusion of Section~4.4: a model trained from scratch on $P_2$ is as good as continued training on $P_2$, but it does not generalise backwards.
+
+\subsection{Phrase detection with gensim Phrases}
+
+\textbf{Implementation} (\texttt{src/phrases/}). I learned one phrase model with gensim \texttt{Phrases} (minimum count 10, threshold 10, and English connector words so that e.g.\ \emph{secretary\_of\_state} is possible) on both corpora; it found 105,991 phrases in 79\,s. I rewrote the corpora with phrases joined by ``\_'' (5.7M joins in $P_1$, 3.7M in $P_2$) and trained $M_{1p}$ (134,145 words, of which 72,944 phrases; 301\,s) and $M_{2p}$ = $M_{1p}$ continued on $P_2$ (150,305 words; 218\,s) with the same settings as $M_1$ and $M_2$. For retrieval, documents and queries are tokenised, phrased and then stop words are removed, and a separate BM25 index is built (220,910 terms in $C_2$, of which 81,095 phrases). GN already contains phrases (\emph{New\_York}), so phrase tokens are looked up with capitalised parts. I used one phraser for $P_1$ and $P_2$ so that all models, documents and queries share the same phrase tokens; the drawback is that $M_{1p}$'s tokenisation (not its vectors) uses some counts from after 2014.
+
+About half of the known-item queries contain a phrase (49\% of KI1, 59\% of KI2: \emph{new\_york, north\_korea, supreme\_court, kamala\_harris}), and so do exactly the four multi-word topics: \emph{middle\_east, latin\_america, real\_estate, personal\_finance}. Their neighbours are now meaningful: \emph{middle\_east} $\rightarrow$ \emph{mideast, north\_africa, arab\_world, israeli\_palestinian} (instead of \emph{upper, west, 149th}), \emph{latin\_america} $\rightarrow$ \emph{south\_america, central\_america}, and \emph{real\_estate} $\rightarrow$ \emph{investment\_trusts, commercial\_property}. The phraser also produces function-word bigrams like \emph{more\_than} and \emph{has\_been}, but they get a low idf.
+
+\begin{table}[H]
+\centering\small
+\caption{Effect of phrase tokens (main metric; \sigdown{} = significantly worse than plain BM25).}
+\label{tab:phrases}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{lrrrr}
+\toprule
+ & KI1 & KI2 & T-C1 & T-C2 \\
+\midrule
+BM25, plain tokens & 0.830 & 0.677 & 0.419 & 0.524 \\
+BM25, phrase tokens & 0.823 & 0.620\sigdown & 0.433 & 0.504 \\
+Dense $M_1$ / $M_{1p}$ & 0.602 / 0.590 & 0.425 / 0.347 & 0.545 / \textbf{0.615} & 0.629 / \textbf{0.650} \\
+Dense $M_2$ / $M_{2p}$ & 0.613 / 0.601 & 0.463 / 0.426 & 0.548 / \textbf{0.641} & 0.626 / \textbf{0.706} \\
+Dense GN / GN with phrases & 0.593 / 0.535 & 0.422 / 0.360 & 0.461 / 0.523 & 0.496 / 0.548 \\
+QE $M_2$ / $M_{2p}$ & 0.830 / 0.822 & 0.667 / 0.616\sigdown & 0.523 / 0.520 & 0.636 / \textbf{0.652} \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Phrases make dense retrieval clearly better for topics: $M_{2p}$ reaches MAP@100 = 0.706 on T-C2 (plain $M_2$: 0.626, BM25: 0.524, $p<0.0001$), the best topic result in the whole assignment, and the gain is not limited to the four multi-word topics, because document vectors also improve when \emph{white\_house} is one specific token instead of two general ones. For known-item search, however, phrases hurt, especially BM25 (0.677 $\rightarrow$ 0.620 on KI2). A phrase token replaces its words, so if the phraser joins \emph{new\_york} in the article but the slug only says \emph{york} (or the other way around), they no longer match. A real system should index both words and phrases; I kept the pure replacement to make the effect visible.
+
+\subsection{A query-dependent fusion weight}
+
+\textbf{Idea.} From the examples in 4.5(d), the best $\alpha$ clearly depends on the query: a target that paraphrases the slug needs more dense weight, a target that contains every query term needs $\alpha=1$. So I tried to choose $\alpha$ per query from features that are available at query time (\texttt{src/part4/qdep.py}): the number of query terms, mean and max idf, the fraction of query words the model does not know, the shape of the BM25 list (top score per term, relative gap between rank 1 and 10, how many of the 100 positions are filled), the shape of the dense list (top cosine and gap), and the overlap of the two top-10 and top-100 lists. The model is trained only on KI1 and applied unchanged to KI2; on KI1 itself the predictions are 5-fold cross-fitted. Since the per-query ranking at any $\alpha$ is already stored from Part~3, no new retrieval is needed. I only did this for known-item queries; 32 topic queries, almost all of one word, are too few to learn from. I tried three versions:
+\begin{enumerate}
+\item regress $\alpha$: ridge regression on the mean of each query's best $\alpha$ values;
+\item select $\alpha$: one ridge regression per $\alpha$ predicts the query's RR@10 and the $\alpha$ with the highest prediction is used (this is the run in the main tables);
+\item select $\alpha$ with a margin: a query only leaves the fixed $\alpha$ if another $\alpha$ is predicted to be better by more than $\delta$, with $\delta$ chosen by cross-validation on KI1 ($\delta=\infty$ is the fixed hybrid).
+\end{enumerate}
+
+\begin{table}[H]
+\centering\small
+\caption{Query-dependent vs.\ fixed $\alpha$ (MRR@10; $p$ = paired randomisation test against the fixed-$\alpha$ hybrid).}
+\label{tab:qdep}
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.84\textheight}\begin{tabular}{llrrrrrr}
+\toprule
+Model & Test set & BM25 & Fixed $\alpha$ & 1.\ Regress & 2.\ Select & 3.\ Select + margin & Oracle \\
+\midrule
+$M_1$ & KI1 (cross-fitted) & 0.830 & 0.831 & 0.823 ($p$=0.013) & 0.825 ($p$=0.031) & 0.831 ($\delta=\infty$) & 0.857 \\
+$M_1$ & KI2 & 0.677 & 0.673 & 0.663 ($p$=0.002) & 0.675 ($p$=0.55) & 0.673 ($\delta=\infty$) & 0.717 \\
+$M_2$ & KI2 & 0.677 & 0.674 & 0.663 ($p$=0.001) & 0.673 ($p$=0.73) & 0.674 ($\delta=\infty$) & 0.721 \\
+GN & KI2 & 0.677 & 0.677 & 0.666 ($p$=0.008) & 0.668 ($p$=0.003) & 0.677 ($\delta=\infty$) & 0.721 \\
+$M_{2s}$ & KI2 & 0.677 & 0.678 & 0.662 ($p$=0.0002) & 0.672 ($p$=0.079) & 0.678 ($\delta=0.2$) & 0.722 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+The result is negative, but I think it is still informative (Table~\ref{tab:qdep}). In principle there is a lot to gain: choosing the best $\alpha$ for every query would give 0.72 MRR@10 on KI2 instead of 0.67. The features are also related to the answer: on KI1 the gap between the dense top-1 and top-10 scores has a Spearman correlation of about $-0.40$ with ``BM25 better than dense'', the dense top-1 cosine about $-0.30$ and the query length about $-0.21$, so a confident dense list and a short query point towards more dense weight. But they are not precise enough to choose $\alpha$ per query. Regressing $\alpha$ fails significantly: the RR curve is flat at the top and steep below, so the targets are pulled to about 0.6 and almost every query gets $\alpha$ = 0.6--0.7, which is worse than the fixed 0.8. Selecting by predicted RR removes this bias and is on par with the fixed $\alpha$ for $M_1$, $M_2$ and $M_{2s}$, but it often jumps to extreme values (dense only for 30--70 queries) where a wrong choice is expensive. When it is allowed to keep the fixed $\alpha$, cross-validation decides not to deviate at all for three of the four models. So for known-item search a fixed $\alpha$ of 0.8--0.9 is about as good as I could get, and a useful query-dependent fusion would need stronger signals, for example a learned re-ranker over both lists.
+
+% =====================================================================
+\section{Assumptions and limitations}
+% =====================================================================
+
+\begin{itemize}
+\item \textbf{Cleaning:} ``earlier'' means earlier in the original row order of the HDF5 file, ``whitespace-separated tokens'' means \texttt{str.split()}, and the year is \texttt{pub\_date.dt.year} on the UTC timestamp. With these readings the check sums and the official collection are reproduced exactly.
+\item \textbf{Environment:} the system Python of my machine is 3.9, which has no \texttt{tables} wheel, so I used a Python 3.12 virtual environment (\texttt{requirements.txt}).
+\item \textbf{Korean articles:} the 8 articles that tokenise to nothing stay in the cleaned data and in $C_2$ (as the rules require) but are not written to the corpus.
+\item \textbf{Neighbour search in Part~2:} $M_2$'s neighbours (and the common candidate set $C$ for GN, $M_1$ and $M_2$ in 2.6) are restricted to words with at least 10 occurrences in $P_2$, to exclude the stale vectors in $M_2$. The unfiltered values are reported next to them and lead to the same conclusions.
+\item \textbf{Drift ranking:} the mean of the three per-measure ranks. \textbf{Plot words:} four of the six words with the lowest $\coscont$, chosen for variety. \textbf{Own words:} \emph{crypto} and \emph{influencer} were replaced because they are not in $M_1$.
+\item \textbf{Retrieval:} stop words are removed for all Part~3 models (the Word2Vec models themselves were trained with stop words); BM25 gives weight 1 to each distinct query term; the dense idf is the BM25 idf of the collection; the dense formula uses raw word vectors and QE uses unit vectors, as written in the assignment; lexical runs only return documents with a positive score; a dense query without embedding returns nothing, and the hybrid then falls back to BM25.
+\item \textbf{Evaluation:} the main metrics are MRR@10 (known-item) and MAP@100 (topics) and are used for tuning; ties in tuning are broken by grid order. The $P_1$ rows of the main tables use settings tuned on those queries. Holm--Bonferroni is reported in addition to the uncorrected tests.
+\item \textbf{Phrases:} one phraser for both periods (see Section~\ref{sec:bonus}).
+\end{itemize}
+
+% =====================================================================
+\section*{AI use}
+% =====================================================================
+
+I used AI coding assistants in this assignment: Claude (Anthropic, through Claude Code) and Google Antigravity. I used them to implement the code part by part, following the assignment step by step, and to help prepare the write-up. I supervised the work at each step: I decided on and checked the design choices, ran the scripts, checked the outputs and plots against the data, and made changes where needed. All numbers in this report come from running the code, and I verified the interpretations by looking at the per-query results and searching the corpus myself.
+
+\appendix
+% =====================================================================
+\section{GN neighbours of all target words}\label{app:gn}
+% =====================================================================
+
+The 10 nearest neighbours of each target word in GN (looked up with the rule of 2.4), searched among the candidate set $C$ of Section~2.6, and the NN@10 overlaps with $M_1$ and $M_2$ (filtered as in 2.6, and unfiltered).
+
+\begin{center}\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{ll>{\raggedright\arraybackslash}p{0.56\textwidth}rrrr}
+\caption{GN's 10 nearest neighbours within $M_1$'s vocabulary, and NN@10 between GN and $M_1$ / $M_2$ (with the candidate set $C$ of Section~2.6, and unfiltered).}\label{tab:gnfull}\\
+\toprule
+ & & & \multicolumn{2}{c}{filtered ($C$)} & \multicolumn{2}{c}{unfiltered} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Word & GN key & GN top-10 neighbours & $M_1$ & $M_2$ & $M_1$ & $M_2$ \\
+\midrule
+\endfirsthead
+\toprule
+ & & & \multicolumn{2}{c}{filtered ($C$)} & \multicolumn{2}{c}{unfiltered} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Word & GN key & GN top-10 neighbours & $M_1$ & $M_2$ & $M_1$ & $M_2$ \\
+\midrule
+\endhead
+zoom & zoom & zooming, zooms, panoramic, scrolling, zoomed, panoramas, camera, aperture, panning, toggle & 0.2 & 0.0 & 0.2 & 0.0 \\
+pence & pence & cents, euros, kroner, hbos, rupees, rand, yen, francs, lloyds, sen & 0.3 & 0.0 & 0.0 & 0.0 \\
+ai & ai & che, te, mai, ti, sui, donne, di, dai, su, po & 0.0 & 0.0 & 0.0 & 0.0 \\
+distancing & distancing & distanced, isolating, isolate, transcending, separating, alienate, alienation, marginalize, isolation, repudiating & 0.1 & 0.0 & 0.1 & 0.0 \\
+meta & meta & semantic, referential, descriptive, algorithm, postmodern, analytic, crowdsourced, semantics, thematic, metaphysical & 0.0 & 0.0 & 0.0 & 0.0 \\
+booster & booster & boosters, cheerleader, cheerleaders, athletic, athletics, tailgate, cheerleading, alumni, launcher, airbags & 0.1 & 0.1 & 0.1 & 0.1 \\
+variant & variant & variants, mutation, version, versions, iteration, variation, mutations, epsilon, turbocharged, mutated & 0.2 & 0.3 & 0.2 & 0.1 \\
+lockdown & lockdown & quarantine, curfew, shutdown, evacuation, siege, barricaded, alert, evacuated, precaution, curfews & 0.2 & 0.3 & 0.2 & 0.3 \\
+podcast & podcast & podcasts, podcasting, blog, webcast, soundcloud, snippet, newsletter, website, commentaries, commentary & 0.0 & 0.2 & 0.0 & 0.1 \\
+mask & mask & masks, disguise, disguises, masking, cloak, wig, goggles, cape, veil, helmet & 0.1 & 0.2 & 0.2 & 0.2 \\
+trump & trump & trumps, trumped, prevail, outweigh, overshadow, dictate, undercut, outlast, overwhelm, spades & 0.2 & 0.1 & 0.1 & 0.1 \\
+delta & delta & deltas, estuary, swamps, creeks, reservoir, rivers, yangtze, marshes, freshwater, waterway & 0.1 & 0.0 & 0.1 & 0.0 \\
+stream & stream & streams, streaming, torrent, tributary, creek, flow, flows, streamed, torrents, river & 0.6 & 0.1 & 0.6 & 0.1 \\
+unicorn & unicorn & unicorns, dragon, dragons, monkey, rabbit, fairy, creature, donkey, elephant, giraffe & 0.1 & 0.1 & 0.1 & 0.1 \\
+tweet & tweet & tweets, tweeting, twitter, tweeted, blog, retweeted, twitters, tumblr, facebook, blogging & 0.3 & 0.3 & 0.4 & 0.2 \\
+streaming & streaming & streamed, stream, streams, video, downloads, livestream, downloading, download, broadcasts, broadcast & 0.1 & 0.0 & 0.1 & 0.0 \\
+quarantine & quarantine & quarantined, quarantines, lockdown, outbreak, evacuation, infected, inoculation, virus, vaccinate, disinfect & 0.3 & 0.3 & 0.2 & 0.3 \\
+app & app & apps, iphone, smartphone, browser, gadget, downloadable, itunes, download, instagram, syncing & 0.3 & 0.1 & 0.4 & 0.1 \\
+remote & remote & remotely, mountainous, rugged, inaccessible, isolated, faraway, rural, highlands, outback, hinterlands & 0.1 & 0.2 & 0.2 & 0.1 \\
+chair & chair & chairs, chairwoman, chairman, member, chairmanship, director, head, sofa, executive, gavel & 0.2 & 0.2 & 0.2 & 0.2 \\
+platform & platform & platforms, portal, functionality, interface, capabilities, framework, solution, tool, suite, solutions & 0.1 & 0.1 & 0.1 & 0.1 \\
+followers & followers & adherents, follower, devotees, believers, supporters, disciples, fans, sympathizers, acolytes, faithful & 0.3 & 0.3 & 0.1 & 0.1 \\
+handle & handle & handled, handles, cope, handling, manage, withstand, respond, accommodate, juggle, absorb & 0.4 & 0.7 & 0.3 & 0.7 \\
+isis & Isis & athena, galapagos, salix, prometheus, collaborations, allergan, btg, gilead, rosetta, roxy & 0.0 & 0.0 & 0.0 & 0.0 \\
+\midrule
+cloud & cloud & clouds, pall, cumulus, mist, haze, sky, fog, shadow, plume, shrouded & 0.1 & 0.3 & 0.2 & 0.3 \\
+vaccine & vaccine & vaccines, vaccination, vaccinations, vaccinated, vaccinate, inoculation, inoculations, vaccinating, immunization, influenza & 0.3 & 0.5 & 0.1 & 0.2 \\
+spike & spike & uptick, spikes, surge, rise, spiked, drop, decline, spiking, skyrocket, upswing & 0.4 & 0.4 & 0.4 & 0.4 \\
+feed & feed & feeds, feeding, fed, hungry, starve, forage, eat, starving, gobble, nourish & 0.2 & 0.5 & 0.2 & 0.3 \\
+tesla & tesla & kelvin, newtons, watts, magnetic, neutron, electromagnetic, watt, cx, millimeter, proton & 0.0 & 0.0 & 0.0 & 0.0 \\
+cell & cell & cells, cellular, molecule, proteins, tissue, enzyme, enzymes, protein, molecules, tissues & 0.1 & 0.1 & 0.1 & 0.1 \\
+uber & uber & super, insanely, ultra, fabulously, brainy, supremely, hyper, ridiculously, incredibly, wannabe & 0.0 & 0.0 & 0.0 & 0.0 \\
+drone & drone & drones, missile, warplanes, unmanned, warplane, rockets, missiles, airstrike, jets, aircrafts & 0.5 & 0.5 & 0.5 & 0.8 \\
+woke & woke & awoke, woken, waking, awakened, wakes, rang, phoned, slept, shook, wake & 0.3 & 0.4 & 0.3 & 0.4 \\
+bridge & bridge & bridges, overpass, footbridge, viaduct, causeway, underpass, piers, expressway, highway, pier & 0.2 & 0.4 & 0.1 & 0.1 \\
+tablet & tablet & tablets, smartphone, smartphones, ipad, device, gadget, desktop, handset, ipads, notebooks & 0.4 & 0.3 & 0.5 & 0.6 \\
+bread & bread & butter, breads, loaf, flour, loaves, pasta, baguettes, baguette, flatbread, sourdough & 0.5 & 0.3 & 0.4 & 0.3 \\
+corona & corona & nebula, galaxies, enceladus, comet, galaxy, comets, supernova, particles, atoms, proton & 0.0 & 0.0 & 0.0 & 0.0 \\
+positive & positive & negative, upbeat, encouraging, favorable, bullish, supportive, optimistic, positively, positives, constructive & 0.2 & 0.2 & 0.1 & 0.1 \\
+viral & viral & memes, meme, youtube, bubonic, infectious, virulent, tumblr, virus, buzzfeed, viruses & 0.3 & 0.2 & 0.2 & 0.2 \\
+essential & essential & vital, indispensable, important, crucial, necessary, critical, integral, imperative, prerequisite, paramount & 0.5 & 0.6 & 0.5 & 0.6 \\
+coffee & coffee & coffees, cappuccino, espresso, java, latte, lattes, smoothie, tea, coffeehouse, teas & 0.4 & 0.4 & 0.2 & 0.5 \\
+mountain & mountain & mountains, mountainside, mountaintop, slopes, mountainous, alpine, hills, hill, foothills, ridge & 0.4 & 0.3 & 0.3 & 0.2 \\
+doctor & doctor & physician, doctors, gynecologist, surgeon, dentist, pediatrician, pharmacist, neurologist, cardiologist, nurse & 0.6 & 0.5 & 0.6 & 0.5 \\
+apple & apple & apples, pear, fruit, berry, pears, strawberry, peach, potato, grape, blueberry & 0.1 & 0.1 & 0.1 & 0.1 \\
+wine & wine & wines, chardonnay, pinot, vino, merlot, winery, winemaker, winemakers, wineries, winemaking & 0.3 & 0.3 & 0.2 & 0.3 \\
+surge & surge & spike, surging, surges, resurgence, rise, spurt, uptick, upswing, surged, rising & 0.4 & 0.6 & 0.5 & 0.6 \\
+piano & piano & violin, cello, clarinet, saxophone, pianist, trombone, harpsichord, pianos, guitar, viola & 0.4 & 0.3 & 0.4 & 0.3 \\
+river & river & creek, lake, rivers, riverbank, canal, waterway, tributary, riverbed, tributaries, riverbanks & 0.2 & 0.2 & 0.2 & 0.1 \\
+baseball & baseball & softball, basketball, football, ballplayer, soccer, sports, leagues, pitchers, ballpark, ballparks & 0.1 & 0.2 & 0.1 & 0.2 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\end{document}

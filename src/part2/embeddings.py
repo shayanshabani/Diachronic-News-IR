@@ -1,17 +1,11 @@
 """
-Parts 2.1-2.4 - Train / load the four embedding models.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-  M1  : Word2Vec trained on corpus_P1.txt                        (2.1)
-  M2  : M1 continued on corpus_P2.txt (same coordinate system)   (2.2)
-  M2s : Word2Vec trained on corpus_P2.txt from scratch           (2.3)
-  GN  : pretrained word2vec-google-news-300, 1M most frequent    (2.4)
-
-Training is skipped when a model file already exists (use --retrain to force
-it); the statistics of the last training run (vocabulary size, wall time) are
-kept in data/models/training_log.json so that the report can always be
-regenerated without retraining.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Parts 2.1-2.4: train M1 (P1), M2 (M1 continued on P2) and M2s (P2 from
+scratch), and prepare the Google News vectors (first 1M entries).
+Training is skipped if the model files already exist; the training times are
+kept in data/models/training_log.json so the report can be rebuilt later.
+gn_key() is the lookup rule for GN: try w, then w.capitalize(), then w.upper().
 """
 import json
 import os

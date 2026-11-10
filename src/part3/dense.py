@@ -1,30 +1,11 @@
 """
-Part 3.2 - Dense retrieval with averaged word embeddings.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-  emb(x) = sum_{t in x} w_t v_t / || sum_{t in x} w_t v_t ||,   s_emb(q,d) = cos(emb(q), emb(d))
-
-over the tokens of x that are in the model's vocabulary (v_t = the model's raw
-word vector). Two weightings:
-
-  * "tfidf" (the required one): w_t = tf(t, x) * idf(t), idf computed on the
-    collection with the BM25 idf of Appendix B (positive, also defined for query
-    terms that never occur in the collection: df = 0).
-  * "sif" (bonus; Arora, Liang & Ma, ICLR 2017): w_t = tf(t, x) * a / (a + p(t)),
-    p(t) = the unigram probability of t in the collection (0 if unseen), the sum
-    divided by the number of in-vocabulary tokens; then the projection on the
-    first singular vector u of the document-embedding matrix ("common
-    component") is removed from documents AND queries, and vectors are
-    L2-normalised.
-
-All document embeddings are computed at once as  X E  where X is the sparse
-N x V' matrix of term weights (V' = collection terms the model knows) and E the
-V' x 300 matrix of their vectors, and stacked in an N x 300 float32 matrix; a
-batch of queries is then one matrix product.
-
-A query (or document) none of whose tokens is in the model has no embedding: its
-scores are all 0 and the dense run retrieves nothing for it.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 3.2: dense retrieval with averaged word vectors.
+Weights are tf * idf (BM25 idf of the collection), or SIF a / (a + p(w)) with
+the first principal component removed (bonus). All document vectors are
+stacked in an N x 300 matrix. A query with no known word gets no embedding and
+the dense run returns nothing for it.
 """
 from collections import Counter
 

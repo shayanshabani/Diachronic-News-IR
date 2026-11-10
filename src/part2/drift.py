@@ -1,23 +1,13 @@
 """
-Part 2.5 - Measuring semantic drift between P1 and P2.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-For a word w (in M1, M2 and M2s):
-  (a) cos_cont(w)  = cos(M1[w], M2[w])           M2 was initialised from M1, so
-                                                 the two spaces share coordinates.
-  (b) cos_align(w) = cos(M1[w], M2s[w] R)        R = orthogonal Procrustes map
-                                                 M2s -> M1 fitted on the 20,000
-                                                 most frequent M1 words that are
-                                                 also in M2s (unit vectors).
-  (c) NN@10(w)     = |N10_M1(w) ∩ N10_M2(w)| / 10   alignment-free.
-
-Neighbour candidate sets (an explicit modelling choice, see report):
-  * M1 neighbours are searched among M1's vocabulary (words seen >= 10 times in P1);
-  * M2 / M2s neighbours are searched among the words seen >= 10 times in P2
-    (= M2s's vocabulary). M2 also contains the M1 words that (almost) never occur
-    in P2; their vectors were never updated during continued training, so they
-    are "stale" P1 vectors and would only add P1 neighbours to an M2 list.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 2.5: the three drift measures.
+  cos_cont  = cos(M1[w], M2[w])          (same space, since M2 started from M1)
+  cos_align = cos(M1[w], M2s[w] R)       (R from orthogonal Procrustes on 20k anchors)
+  NN@10     = overlap of the 10 nearest neighbours in M1 and M2
+M2's neighbours are searched among words seen >= 10 times in P2, because the
+M1 words that (almost) never occur in P2 keep their old vectors in M2. The
+unfiltered version (all of M2's vocabulary) is also computed for comparison.
 """
 import numpy as np
 import pandas as pd
@@ -79,13 +69,15 @@ class DriftAnalysis:
             return self.m2_cand.neighbour_sets(words, k, query_space=self.m2)
         if model == "M2s":
             return self.m2s.neighbour_sets(words, k)
+        if model == "M2_all":   # literal version: all of M2's vocabulary, stale words included
+            return self.m2.neighbour_sets(words, k)
         raise ValueError(model)
 
     def measures(self, words) -> pd.DataFrame:
         """The three drift measures (+ NN@10 between M1 and M2s, and the
         frequencies) for the words that are in M1, M2 and M2s."""
         words = [w for w in words if w in self.m1 and w in self.m2s]
-        n1, n2, n2s = (self.neighbours(m, words) for m in ("M1", "M2", "M2s"))
+        n1, n2, n2s, n2all = (self.neighbours(m, words) for m in ("M1", "M2", "M2s", "M2_all"))
         rows = []
         for w in words:
             rows.append({
@@ -93,6 +85,7 @@ class DriftAnalysis:
                 "cos_cont": float(self.m1[w] @ self.m2[w]),
                 "cos_align": float(self.m1[w] @ self.m2s_al[w]),
                 "nn10": nn_overlap(n1[w], n2[w]),
+                "nn10_unfiltered": nn_overlap(n1[w], n2all[w]),
                 "nn10_M1_M2s": nn_overlap(n1[w], n2s[w]),
                 "freq_P1": int(self.counts["P1"].get(w, 0)),
                 "freq_P2": int(self.counts["P2"].get(w, 0)),
@@ -132,7 +125,7 @@ class DriftAnalysis:
 
     # -- why unaligned comparisons are meaningless ---------------------------
     def unaligned_demo(self, words, gn: Space) -> pd.DataFrame:
-        """cos of the SAME word across spaces: continued, unaligned, aligned."""
+        """cos of the same word across spaces: continued, unaligned, aligned."""
         rows = []
         for w in words:
             rows.append({

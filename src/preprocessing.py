@@ -1,32 +1,14 @@
 """
-Part 1.3 - The single tokenisation pipeline used EVERYWHERE in the project
-(Word2Vec training corpora, lexical/dense indexing, and queries).
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+The tokeniser (Part 1.3). The same function is used for the Word2Vec corpora,
+the indexes and the queries.
 
-Pipeline (applied in this order; justification in report/part1_report.md):
-
-  1. Unicode normalisation  : NFKD + drop combining marks (cafe vs café), map all
-                              apostrophe-like characters (’ ‘ ʼ ` ´ ′) to ' and all
-                              double quotes (“ ” „ ″) to ".
-  2. Lower-casing           : the queries (URL slugs) are lower-case.
-  3. Dotted acronyms        : u.s. -> us, n.b.a. -> nba, f.b.i. -> fbi
-                              (the slug queries write acronyms without periods).
-  4. Apostrophes            : deleted, so trump's -> trumps, don't -> dont,
-                              o'neill -> oneill (this is exactly how NYT slugs write
-                              them: "chinas", "obamas", "dont").
-  5. Tokenisation           : regex [a-z0-9]+ ; every other character (punctuation,
-                              hyphens, slashes, ...) is a separator. Hyphens split
-                              words, exactly as slugs are split on hyphens.
-  6. Digits                 : purely numeric tokens (years, scores, prices) are
-                              dropped; alphanumeric names (5g, g20, f35) are kept.
-  7. Stop words (optional)  : kept for embedding training; for lexical retrieval
-                              `remove_stopwords=True` removes scikit-learn's
-                              ENGLISH_STOP_WORDS (minus "us", see STOP_WORDS) and
-                              single-character tokens.
-
-The behaviour of steps 3 and 4 can be switched (`acronyms`, `possessive`) only to
-run the ablation of Part 1.3; the rest of the project uses the defaults.
+Steps: unicode folding and quote normalisation, lower-casing, dotted acronyms
+collapsed (u.s. -> us), apostrophes deleted (trump's -> trumps, like the slugs),
+[a-z0-9]+ tokens, pure numbers dropped, and optionally stop words removed
+(sklearn's list without "us") for retrieval. The reasons are in the report.
+The `acronyms` and `possessive` switches are only there for the ablation.
 """
 import re
 import unicodedata

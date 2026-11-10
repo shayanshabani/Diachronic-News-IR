@@ -1,13 +1,8 @@
 """
-Part 1.1 - Load and describe the 1M-News data.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
-
-* load_raw()        : reads the HDF5 file once (~1 min, needs `tables`) and caches a
-                      Parquet copy for fast reloads (~5 s).
-* describe_data()   : number of articles, year x category table, articles per
-                      category in each period, and monthly counts used to explain
-                      the anomalies (2009, 2025, Sports & Athletics after 2023).
+Part 1.1: load the HDF5 file (cached as parquet), year x category tables,
+monthly counts and the plot used for the anomalies.
 """
 import matplotlib
 matplotlib.use("Agg")  # headless backend: figures are only written to disk
@@ -109,10 +104,10 @@ def _plot_monthly(monthly: pd.DataFrame, path) -> None:
     fig, axes = plt.subplots(2, 1, figsize=(11, 6), sharex=True)
     axes[0].plot(x, monthly["all"], lw=1, color="#2a6fbb")
     axes[0].set_ylabel("articles / month")
-    axes[0].set_title("Figure 1a. All articles per month")
+    axes[0].set_title("(a) all articles per month")
     axes[1].plot(x, monthly["sports_athletics"], lw=1, color="#c0504d")
     axes[1].set_ylabel("articles / month")
-    axes[1].set_title("Figure 1b. Sports & Athletics articles per month")
+    axes[1].set_title("(b) Sports & Athletics articles per month")
     for ax in axes:
         ax.grid(alpha=0.3)
         ax.axvline(pd.Timestamp("2015-01-01"), color="grey", ls="--", lw=0.8)  # P1 | P2 split

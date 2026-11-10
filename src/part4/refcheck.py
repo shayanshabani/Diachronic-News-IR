@@ -1,15 +1,9 @@
 """
-Part 4.1 - Check our metric implementation against pytrec_eval (trec_eval).
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-Two known differences are handled explicitly:
-  * trec_eval re-sorts a run by score (ties broken by docno) and ignores the rank
-    column; we pass score = 1000 - rank so that it evaluates exactly our ranking.
-  * trec_eval's map_cut.100 divides by R (all relevant documents), Appendix B's
-    AP@100 by min(R, 100). We report the raw difference AND the difference after
-    rescaling trec_eval's value by R / min(R, 100).
-  * MRR@10 = trec_eval recip_rank on the run cut to its top 10.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Part 4.1: compare our metrics with pytrec_eval on the BM25 runs.
+trec_eval re-sorts by score, so we give it score = 1000 - rank. Its map_cut
+divides by R instead of min(R, 100), so we also compare after rescaling.
 """
 import pandas as pd
 import pytrec_eval

@@ -1,12 +1,9 @@
 """
-Part 4 - Paired randomisation (permutation) test, Appendix B / Smucker et al. 2007.
+CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
-For systems A and B with per-query scores a_i, b_i: d_i = a_i - b_i and
-t = |mean(d)|. Repeat 10,000 times: flip the sign of each d_i independently with
-probability 1/2 and recompute |mean|. The two-sided p-value is the fraction of
-repetitions whose value is >= t.
-
-Author : Mohammadshayan Shabani (22601496) - CS533 - m.shabani@bilkent.edu.tr
+Paired randomisation test from Appendix B (10,000 random sign flips of the
+per-query differences, two-sided), plus an unpaired permutation test and a
+paired t-test.
 """
 import numpy as np
 from scipy.stats import ttest_rel
