@@ -1,0 +1,17 @@
+test set,metric (ours),trec_eval measure,queries,max |diff| per query
+KI1,MRR@10,MRR@10,1000,0.0
+KI1,Success@1,success_1,1000,0.0
+KI1,Success@10,success_10,1000,0.0
+KI1,Recall@100,recall_100,1000,0.0
+KI2,MRR@10,MRR@10,1000,0.0
+KI2,Success@1,success_1,1000,0.0
+KI2,Success@10,success_10,1000,0.0
+KI2,Recall@100,recall_100,1000,0.0
+T-C1,P@10,P_10,32,0.0
+T-C1,P@100,P_100,32,0.0
+T-C1,MAP@100,map_cut_100,32,0.7607143843511585
+T-C1,MAP@100,AP@100 (rescaled),32,3.3306690738754696e-16
+T-C2,P@10,P_10,32,0.0
+T-C2,P@100,P_100,32,0.0
+T-C2,MAP@100,map_cut_100,32,0.9192483220020644
+T-C2,MAP@100,AP@100 (rescaled),32,4.440892098500626e-16

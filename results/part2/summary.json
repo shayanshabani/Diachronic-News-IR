@@ -1,0 +1,53 @@
+{
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "cpu": "Apple M1 Pro",
+    "cores": 8,
+    "ram_GB": 16.0,
+    "cores_detail": "6 performance + 2 efficiency",
+    "gensim": "4.4.0"
+  },
+  "M2_vocab_before": 67433,
+  "M2_words_added": 5148,
+  "M2_build_vocab_seconds": 6.2,
+  "M1_words_seen_lt10_in_P2": 20843,
+  "M1_words_absent_from_P2": 4439,
+  "2.4_gn_candidate_sets": {
+    "M1_vocab": 67433,
+    "M1_vocab_in_GN": 63922,
+    "candidate_set_C": 45467
+  },
+  "2.4_M1_vocab_lookup_forms": {
+    "w": 44124,
+    "w.capitalize()": 19261,
+    "not found": 3511,
+    "w.upper()": 537
+  },
+  "2.5_procrustes": {
+    "n_anchors": 20000,
+    "least_frequent_anchor": "ugandan",
+    "anchor_mean_cos_before": 0.11014897376298904,
+    "anchor_mean_cos_after": 0.5931005477905273,
+    "R_orthogonality_error": 9.5367431640625e-07
+  },
+  "2.5_target_words_not_scored": [],
+  "2.5_background_pool": 22451,
+  "2.5_most_drifted": [
+    "zoom",
+    "pence",
+    "ai",
+    "distancing",
+    "meta"
+  ],
+  "2.5_most_stable": [
+    "baseball",
+    "river"
+  ],
+  "2.7_plot_words": [
+    "zoom",
+    "ai",
+    "distancing",
+    "trump"
+  ]
+}

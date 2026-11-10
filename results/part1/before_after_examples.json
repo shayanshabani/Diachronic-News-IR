@@ -1,0 +1,14 @@
+[
+  {
+    "web_url": "https://brooks.blogs.nytimes.com/2005/11/21/should-the-us-get-out-of-iraq/",
+    "before": "Should the U.S. Get Out of Iraq? Readers respond to David Brooks\u2019s Nov. 20 column, \u201cThe Importance of Staying With Iraq.\u201c Readers respond to David Brooks\u2019s Nov. 20 column, \u201cThe Importance of Staying With Iraq.\u201c",
+    "after (embedding corpus, stop words kept)": "should the us get out of iraq readers respond to david brookss nov column the importance of staying with iraq readers respond to david brookss nov column the importance of staying with iraq",
+    "after (lexical retrieval, stop words removed)": "us iraq readers respond david brookss nov column importance staying iraq readers respond david brookss nov column importance staying iraq"
+  },
+  {
+    "web_url": "https://www.nytimes.com/2023/04/01/sports/ncaabasketball/san-diego-state.html",
+    "before": "A Once Lowly Program Gets a Second Shot at the Top San Diego State was poised for a top seed in the 2020 N.C.A.A. tournament before the pandemic led to its cancellation. This year\u2019s team, with three key holdovers, has made a run to the Final Four. SAN DIEGO \u2014 What once appeared to be the apex of the history of the San Diego State men\u2019s basketball program occurred just over three years ago.",
+    "after (embedding corpus, stop words kept)": "a once lowly program gets a second shot at the top san diego state was poised for a top seed in the ncaa tournament before the pandemic led to its cancellation this years team with three key holdovers has made a run to the final four san diego what once appeared to be the apex of the history of the san diego state mens basketball program occurred just over three years ago",
+    "after (lexical retrieval, stop words removed)": "lowly program gets second shot san diego state poised seed ncaa tournament pandemic led cancellation years team key holdovers run final san diego appeared apex history san diego state mens basketball program occurred just years ago"
+  }
+]

@@ -1,0 +1,4 @@
+period,articles,tokens,distinct_tokens,tokens_per_article,distinct_tokens_freq>=10,tokens_no_stopwords,distinct_no_stopwords
+P1,563736,46599642,240284,82.7,67433,26691322,239947
+P2,406984,29815912,189192,73.3,51738,16866378,188856
+All,970720,76415554,311700,78.7,82107,43557700,311362

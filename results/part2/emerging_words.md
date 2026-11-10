@@ -1,0 +1,22 @@
+|   rank |           word |   freq_P2 |   freq_P1 |
+|-------:|---------------:|----------:|----------:|
+|      1 |    coronavirus |    17,777 |         4 |
+|      2 |          covid |     7,511 |         0 |
+|      3 |         tiktok |     1,933 |         0 |
+|      4 |         brexit |     1,582 |         0 |
+|      5 |           kyiv |     1,435 |         2 |
+|      6 |         wordle |     1,349 |         3 |
+|      7 |        omicron |     1,167 |         0 |
+|      8 |       zelensky |     1,025 |         0 |
+|      9 |         macron |       993 |         2 |
+|     10 |       stitcher |       825 |         2 |
+|     11 |           audm |       778 |         0 |
+|     12 | cryptocurrency |       749 |         1 |
+|     13 |          musks |       732 |         6 |
+|     14 |      volodymyr |       730 |         5 |
+|     15 |          metoo |       710 |         0 |
+|     16 |          lgbtq |       690 |         1 |
+|     17 |         crypto |       670 |         9 |
+|     18 |           zika |       622 |         7 |
+|     19 |      lockdowns |       569 |         7 |
+|     20 |    radiopublic |       475 |         0 |

@@ -5,6 +5,7 @@ models/
 *.txt
 *.model
 *.npy
+!data/my-tc/*
 !requirements.txt
 venv/
 __pycache__/

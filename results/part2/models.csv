@@ -1,0 +1,5 @@
+model,trained on,initialised from,vocab_size,words_added,train_seconds,workers
+M1,corpus_P1.txt,random,67433,,370.5,8.0
+M2,corpus_P2.txt,M1,72581,5148.0,221.8,8.0
+M2s,corpus_P2.txt,random,51738,,218.7,8.0
+GN,"Google News (~100B words, 2013)",-,1000000,,,

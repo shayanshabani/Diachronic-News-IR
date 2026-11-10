@@ -1,0 +1,5 @@
+|     |   queries |   queries with a phrase |   phrase tokens |                                                                                                                                                         examples |
+|----:|----------:|------------------------:|----------------:|-----------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| KI1 |      1000 |                     460 |             587 |     new_york, us_open, north_korea, barnes_noble, more_than, division_series, governing_party, super_bowl, arts_briefly, study_finds, nba_playoffs, lebron_james |
+| KI2 |      1000 |                     487 |             612 | new_york, supreme_court, donald_trump, white_house, los_angeles, south_korea, real_estate, classical_music, house_hunting, cam_newton, saudi_arabia, north_korea |
+|   T |        32 |                       4 |               4 |                                                                                                        latin_america, middle_east, personal_finance, real_estate |

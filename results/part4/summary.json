@@ -1,0 +1,68 @@
+{
+  "phrase runs available": true,
+  "KI1: queries": 1000,
+  "KI1: runs evaluated": 104,
+  "KI2: queries": 1000,
+  "KI2: runs evaluated": 104,
+  "T-C1: queries": 32,
+  "T-C1: runs evaluated": 104,
+  "T-C2: queries": 32,
+  "T-C2: runs evaluated": 104,
+  "TREC run files": {
+    "KI1": 33,
+    "KI2": 33,
+    "T-C1": 29,
+    "T-C2": 29
+  },
+  "4.5a queries with a new word": 113,
+  "4.5b top drifted words": {
+    "top-10": [
+      "zoom",
+      "pence",
+      "ai",
+      "distancing",
+      "meta",
+      "booster",
+      "variant",
+      "lockdown",
+      "mask",
+      "podcast"
+    ],
+    "top-20": [
+      "zoom",
+      "pence",
+      "ai",
+      "distancing",
+      "meta",
+      "booster",
+      "variant",
+      "lockdown",
+      "mask",
+      "podcast",
+      "trump",
+      "stream",
+      "unicorn",
+      "tweet",
+      "quarantine",
+      "delta",
+      "app",
+      "streaming",
+      "chair",
+      "remote"
+    ]
+  },
+  "4.5b Spearman(query drift, \u0394RR M2\u2212M1) KI2": [
+    -0.018733221258663876,
+    0.5540464926842006
+  ],
+  "4.5b Spearman(query drift, \u0394RR M2\u2212M1) KI1": [
+    -0.006581793594989828,
+    0.8353253814368276
+  ],
+  "4.5c runs": {
+    "QE M1": "qe-M1-m20-l1.0",
+    "QE M2": "qe-M2-m20-l1.0",
+    "expansion terms shown": 20
+  },
+  "4.5d hybrid run": "hyb-M2-a0.8"
+}

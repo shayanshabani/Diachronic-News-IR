@@ -1,0 +1,5 @@
+queries,terms,n_queries,micro_fraction,macro_fraction,queries_all_terms_found,queries_no_term_found
+KI1,all terms,1000,0.8825,0.884,0.635,0.001
+KI1,content terms,1000,0.8703,0.8766,0.651,0.002
+KI2,all terms,1000,0.8537,0.8348,0.545,0.003
+KI2,content terms,1000,0.8379,0.8322,0.551,0.004

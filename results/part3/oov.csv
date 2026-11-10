@@ -1,0 +1,13 @@
+queries,model,query tokens,OOV token fraction,queries with >=1 OOV token,queries with no embedding,most frequent OOV tokens
+KI1,M1,5520,0.029528985507246377,0.14,0,"goodlooking (1), safian (1), ingi (1), bismarcks (1), globalwarming (1), eiffels (1), praia (1), kaels (1)"
+KI1,M2,5520,0.028985507246376812,0.137,0,"goodlooking (1), safian (1), ingi (1), bismarcks (1), globalwarming (1), eiffels (1), praia (1), kaels (1)"
+KI1,M2s,5520,0.04927536231884058,0.215,1,"pettitte (2), tivo (2), osnes (1), hammersteins (1), goodlooking (1), transamerica (1), safian (1), kernis (1)"
+KI1,GN,5520,0.019746376811594205,0.101,0,"isnt (4), doesnt (2), hammersteins (1), ecuadors (1), yemens (1), bismarcks (1), lankas (1), globalwarming (1)"
+KI2,M1,4644,0.06180017226528854,0.234,0,"coronavirus (21), covid (8), tiktok (4), omicron (3), chatbot (2), gershkovich (2), houthis (2), zelensky (2)"
+KI2,M2,4644,0.033807062876830316,0.13,0,"shahidi (1), subcontinents (1), thieriot (1), bazoum (1), saly (1), ampere (1), tule (1), spiritualized (1)"
+KI2,M2s,4644,0.040051679586563305,0.15,0,"shahidi (1), groupies (1), subcontinents (1), thieriot (1), bazoum (1), saly (1), ampere (1), tule (1)"
+KI2,GN,4644,0.025193798449612403,0.109,0,"covid (8), tiktok (4), gershkovich (2), openai (2), brexit (2), anthropic (1), subcontinents (1), bazoum (1)"
+T,M1,36,0.0,0.0,0,
+T,M2,36,0.0,0.0,0,
+T,M2s,36,0.0,0.0,0,
+T,GN,36,0.0,0.0,0,

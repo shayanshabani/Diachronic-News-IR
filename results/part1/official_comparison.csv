@@ -1,0 +1,10 @@
+file,lines_mine,lines_official,differing_lines,identical_order
+topics.tsv,33,33,0,True
+collection_P1.tsv,173604,173604,0,True
+queries_ki_P1.tsv,1001,1001,0,True
+qrels_ki_P1.txt,1000,1000,0,True
+qrels_topics_P1.txt,173603,173603,0,True
+collection_P2.tsv,210665,210665,0,True
+queries_ki_P2.tsv,1001,1001,0,True
+qrels_ki_P2.txt,1000,1000,0,True
+qrels_topics_P2.txt,210664,210664,0,True

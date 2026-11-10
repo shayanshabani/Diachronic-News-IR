@@ -1,0 +1,18 @@
+{
+  "C1": {
+    "documents": 173603,
+    "vocabulary": 142499,
+    "avg_doc_len": 46.87135696411133,
+    "empty_docs": 0
+  },
+  "runs_KI1": 82,
+  "runs_T-C1": 82,
+  "C2": {
+    "documents": 210664,
+    "vocabulary": 142627,
+    "avg_doc_len": 42.797428131103516,
+    "empty_docs": 1
+  },
+  "runs_KI2": 82,
+  "runs_T-C2": 82
+}

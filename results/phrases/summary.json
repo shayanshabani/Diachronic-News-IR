@@ -1,0 +1,50 @@
+{
+  "training": {
+    "phraser": {
+      "phrases": 74356,
+      "seconds": 63.3,
+      "min_count": 10,
+      "threshold": 10.0
+    },
+    "corpora": {
+      "P1": {
+        "lines": 563736,
+        "tokens": 41053054,
+        "phrase_tokens": 5546588,
+        "seconds": 9.7
+      },
+      "P2": {
+        "lines": 406984,
+        "tokens": 26859862,
+        "phrase_tokens": 2956050,
+        "seconds": 7.2
+      }
+    },
+    "models": {
+      "M1p": {
+        "vocab": 128961,
+        "seconds": 338.7,
+        "phrase_entries": 66308
+      },
+      "M2p": {
+        "vocab": 134630,
+        "words_added": 5669,
+        "seconds": 261.0,
+        "phrase_entries": 66523
+      }
+    }
+  },
+  "phraser_entries": 74356,
+  "collections": {
+    "C1": {
+      "seconds": 13.1,
+      "vocabulary": 201352,
+      "phrase terms": 60746
+    },
+    "C2": {
+      "seconds": 13.9,
+      "vocabulary": 194308,
+      "phrase terms": 53289
+    }
+  }
+}

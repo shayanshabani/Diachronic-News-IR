@@ -1,0 +1,37 @@
+collection,queries,check,pairs,max_abs_diff
+C1,KI1,BM25 matrix vs formula,6600,3.814697265625e-06
+C1,T-C1,BM25 matrix vs formula,6600,1.9073486328125e-06
+C1,KI1,"QE terms in collection vocab, not in query",20000,0.0
+C1,T-C1,"QE terms in collection vocab, not in query",640,0.0
+C1,-,"dense doc embeddings (M1, tfidf)",200,7.450580596923828e-08
+C1,-,"dense doc embeddings (M1, sif)",200,1.6763806343078613e-07
+C1,KI1,"QE terms in collection vocab, not in query",20000,0.0
+C1,T-C1,"QE terms in collection vocab, not in query",640,0.0
+C1,-,"dense doc embeddings (M2, tfidf)",200,8.940696716308594e-08
+C1,-,"dense doc embeddings (M2, sif)",200,1.341104507446289e-07
+C1,KI1,"QE terms in collection vocab, not in query",19980,0.0
+C1,T-C1,"QE terms in collection vocab, not in query",640,0.0
+C1,-,"dense doc embeddings (M2s, tfidf)",200,8.940696716308594e-08
+C1,-,"dense doc embeddings (M2s, sif)",200,1.341104507446289e-07
+C1,KI1,"QE terms in collection vocab, not in query",20000,0.0
+C1,T-C1,"QE terms in collection vocab, not in query",640,0.0
+C1,-,"dense doc embeddings (GN, tfidf)",200,8.195638656616211e-08
+C1,-,"dense doc embeddings (GN, sif)",200,1.2665987014770508e-07
+C2,KI2,BM25 matrix vs formula,6600,3.814697265625e-06
+C2,T-C2,BM25 matrix vs formula,6600,9.5367431640625e-07
+C2,KI2,"QE terms in collection vocab, not in query",20000,0.0
+C2,T-C2,"QE terms in collection vocab, not in query",640,0.0
+C2,-,"dense doc embeddings (M1, tfidf)",200,8.940696716308594e-08
+C2,-,"dense doc embeddings (M1, sif)",200,1.3783574104309082e-07
+C2,KI2,"QE terms in collection vocab, not in query",20000,0.0
+C2,T-C2,"QE terms in collection vocab, not in query",640,0.0
+C2,-,"dense doc embeddings (M2, tfidf)",200,7.450580596923828e-08
+C2,-,"dense doc embeddings (M2, sif)",200,1.2665987014770508e-07
+C2,KI2,"QE terms in collection vocab, not in query",20000,0.0
+C2,T-C2,"QE terms in collection vocab, not in query",640,0.0
+C2,-,"dense doc embeddings (M2s, tfidf)",200,7.450580596923828e-08
+C2,-,"dense doc embeddings (M2s, sif)",200,1.341104507446289e-07
+C2,KI2,"QE terms in collection vocab, not in query",20000,0.0
+C2,T-C2,"QE terms in collection vocab, not in query",640,0.0
+C2,-,"dense doc embeddings (GN, tfidf)",200,8.940696716308594e-08
+C2,-,"dense doc embeddings (GN, sif)",200,8.940696716308594e-08
