@@ -9,9 +9,3 @@ models/
 venv/
 __pycache__/
 .DS_Store
-report/*
-!report/figures/
-results/*
-!results/part4/
-results/part4/*
-!results/part4/main_*_raw.csv
