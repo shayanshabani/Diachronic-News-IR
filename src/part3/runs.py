@@ -12,23 +12,21 @@ from config import ALL_RUNS_DIR, TOP_K, TREC_RUNS_DIR
 EMPTY = (np.empty(0, np.int64), np.empty(0, np.float32))
 
 
-def top_k(scores: np.ndarray, k: int = TOP_K, positive_only: bool = False) -> tuple:
-    """Best k entries of one score vector, sorted by score (desc) and, for ties,
-    by document index (asc) so that every ranking is deterministic (ties exactly
-    at the cut-off are resolved by argpartition, also deterministically).
-    positive_only: keep only scores > 0 (lexical models: a document that
-    shares no term with the query is not retrieved)."""
-    k = min(k, scores.shape[0])
-    idx = np.argpartition(-scores, k - 1)[:k]
-    if positive_only:
-        idx = idx[scores[idx] > 0]
-    order = np.lexsort((idx, -scores[idx]))
-    idx = idx[order]
+def top_k(scores: np.ndarray, k: int = TOP_K) -> tuple:
+    """Sort by score, breaking ties (including at the cutoff) by document index."""
+    k = min(k, len(scores))
+    if k == 0:
+        return EMPTY
+    cutoff = np.partition(scores, len(scores) - k)[-k]
+    above = np.flatnonzero(scores > cutoff)
+    tied = np.flatnonzero(scores == cutoff)[:k - len(above)]
+    idx = np.concatenate((above, tied))
+    idx = idx[np.lexsort((idx, -scores[idx]))]
     return idx, scores[idx].astype(np.float32)
 
 
-def top_k_rows(S: np.ndarray, k: int = TOP_K, positive_only: bool = False) -> list:
-    return [top_k(row, k, positive_only) for row in S]
+def top_k_rows(S: np.ndarray, k: int = TOP_K) -> list:
+    return [top_k(row, k) for row in S]
 
 
 class RunStore:
@@ -74,9 +72,9 @@ class RunStore:
 
 def write_trec(qids, rankings, docnos, tag: str, path) -> None:
     with open(path, "w") as f:
-        for qid, (idx, sc) in zip(qids, rankings):
-            for r, (d, s) in enumerate(zip(idx, sc), start=1):
-                f.write(f"{qid} Q0 {docnos[d]} {r} {s:.6f} {tag}\n")
+        for qid, (idx, _) in zip(qids, rankings):
+            for r, d in enumerate(idx, start=1):
+                f.write(f"{qid} Q0 {docnos[d]} {r} {TOP_K + 1 - r} {tag}\n")
 
 
 def load_runs(test_set: str, include_phrases: bool = False) -> tuple:

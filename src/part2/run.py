@@ -112,8 +112,11 @@ def run(retrain: bool = False) -> None:
     gn_cmp, gn_lists = gnv.compare(words)
     save_table(gn_cmp.join(drift[["group"]]).sort_values("NN@10(M1,M2)"), OUT, "gn_overlap")
     save_table(GNView.summary(gn_cmp, drift["group"]), OUT, "gn_overlap_summary")
-    save_table(pd.DataFrame({f"{m} top-10 (within C)": {w: ", ".join(l[m]) for w, l in gn_lists.items()}
-                             for m in ("GN", "M1", "M2", "GN (all M1 vocab)")}), OUT, "gn_neighbours")
+    search_spaces = {"GN restricted": "GN", "M1 restricted": "M1", "M2 restricted": "M2",
+                     "GN over all resolvable M1 words": "GN (all M1 vocab)"}
+    neighbours = {label: {w: ", ".join(neighbours[key]) for w, neighbours in gn_lists.items()}
+                  for label, key in search_spaces.items()}
+    save_table(pd.DataFrame(neighbours), OUT, "gn_neighbours")
     casing = gnv.casing_table(words)
     save_table(casing, OUT, "gn_casing")
     save_table(GNView.casing_summary(casing, drift["group"]), OUT, "gn_casing_summary")

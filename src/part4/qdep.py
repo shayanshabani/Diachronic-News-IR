@@ -39,8 +39,8 @@ def features(d, model: str, bm25_index, wv) -> pd.DataFrame:
             "qid": qid, "n_terms": len(toks), "mean_idf": idf.mean(), "max_idf": idf.max(),
             "oov_frac": np.mean([wv.index(t) < 0 for t in toks]) if toks else 1.0,
             "bm25_top1_per_term": bs[0] / max(len(toks), 1) if len(bs) else 0.0,
-            "bm25_rel_gap": (bs[0] - bs[min(9, len(bs) - 1)]) / bs[0] if len(bs) else 0.0,
-            "bm25_filled": len(bs) / 100,
+            "bm25_rel_gap": (bs[0] - bs[min(9, len(bs) - 1)]) / bs[0] if len(bs) and bs[0] > 0 else 0.0,
+            "bm25_filled": np.count_nonzero(bs > 0) / 100,
             "dense_top1": es[0] if len(es) else 0.0,
             "dense_gap": es[0] - es[min(9, len(es) - 1)] if len(es) else 0.0,
             "overlap10": len(set(b["doc"][:10]) & set(e["doc"][:10])) / 10,
@@ -120,7 +120,7 @@ def fit_predict(d1, d2, model: str, X1: pd.DataFrame, X2: pd.DataFrame) -> dict:
     reg = _make_model().fit(X1.loc[y.index, FEATURES], y)
     a2 = pd.Series(_to_grid(reg.predict(X2[FEATURES])), index=X2.index)
     # cross-fitted predictions for every KI1 query (5 folds over the training queries;
-    # the uninformative queries get a prediction from a model fitted on all of them)
+    # uninformative queries can use the full fit: their RR is constant across weights)
     a1 = pd.Series(_to_grid(reg.predict(X1[FEATURES])), index=X1.index)
     cv = cross_val_predict(_make_model(), X1.loc[y.index, FEATURES], y,
                            cv=KFold(5, shuffle=True, random_state=RANDOM_STATE))

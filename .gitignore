@@ -5,10 +5,13 @@ models/
 *.txt
 *.model
 *.npy
-venv/
-# keep the dependency list even though *.txt is ignored
 !requirements.txt
+venv/
 __pycache__/
-report/
-results/
-runs/
+.DS_Store
+report/*
+!report/figures/
+results/*
+!results/part4/
+results/part4/*
+!results/part4/main_*_raw.csv

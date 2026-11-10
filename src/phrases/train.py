@@ -2,7 +2,7 @@
 CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
 Bonus: learn phrases with gensim Phrases (min_count 10, threshold 10,
-connector words so that e.g. secretary_of_state is possible) on both corpora,
+connector words so that e.g. secretary_of_state is possible) on P1,
 write phrased copies of the corpora, and train M1p and M2p with the same
 settings and recipe as M1 and M2. One phraser is used for everything so that
 all models, documents and queries share the same phrase tokens.
@@ -32,12 +32,11 @@ def phrased_corpus_path(period: str):
 # The phraser (shared with retrieval, see phrases/retrieval.py)
 # ---------------------------------------------------------------------------
 def learn_phraser():
-    log("Learning phrases on corpus_P1 + corpus_P2 ...")
+    log("Learning phrases on corpus_P1 ...")
     t0 = time.perf_counter()
     ph = Phrases(min_count=PHRASE_MIN_COUNT, threshold=PHRASE_THRESHOLD,
                  connector_words=ENGLISH_CONNECTOR_WORDS)
-    for p in ("P1", "P2"):
-        ph.add_vocab(LineSentence(str(corpus_path(p))))
+    ph.add_vocab(LineSentence(str(corpus_path("P1"))))
     frozen = ph.freeze()
     secs = time.perf_counter() - t0
     with open(MODEL_DIR / PHRASER_FILE, "wb") as f:

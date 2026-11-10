@@ -5,7 +5,7 @@ Part 3.2: dense retrieval with averaged word vectors.
 Weights are tf * idf (BM25 idf of the collection), or SIF a / (a + p(w)) with
 the first principal component removed (bonus). All document vectors are
 stacked in an N x 300 matrix. A query with no known word gets no embedding and
-the dense run returns nothing for it.
+the dense scores are all zero.
 """
 from collections import Counter
 

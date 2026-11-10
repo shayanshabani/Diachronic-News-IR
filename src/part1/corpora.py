@@ -22,7 +22,6 @@ def write_corpora(df: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for period in PERIODS:
         lines = df.loc[df["period"] == period, "tokens"]
-        lines = lines[lines.str.len() > 0]           # never write empty lines
         path = corpus_path(period)
         with open(path, "w", encoding="utf-8") as f:
             for line in lines:

@@ -19,7 +19,7 @@ from part3.data import QuerySet
 from part3.dense import DenseIndex, WordVectors
 from part3.lexical import BM25Index
 from part3.qe import Expander, expanded_weights
-from part3.runs import EMPTY, RunStore, top_k, top_k_rows
+from part3.runs import RunStore, top_k_rows
 from phrases.train import load_phraser, parallel_phrase
 from preprocessing import remove_stopwords, tokenize
 from utils import log, parallel_map
@@ -99,8 +99,7 @@ def run_phrase_retrieval() -> dict:
             store = RunStore(ts, qs.qids, docnos)
             rank = []
             for b in _batches(len(qs.qids)):
-                rank += top_k_rows(bm25.scores([bm25.plain_weights(t) for t in qs.tokens[b]]),
-                                   positive_only=True)
+                rank += top_k_rows(bm25.scores([bm25.plain_weights(t) for t in qs.tokens[b]]))
             store.add("bm25-ph", rank)
             for mname, wv in models.items():
                 dense = DenseIndex(wv, bm25, "tfidf")
@@ -108,7 +107,7 @@ def run_phrase_retrieval() -> dict:
                 rank = []
                 for b in _batches(len(qs.qids)):
                     S = dense.scores(Q[b])
-                    rank += [top_k(r) if h else EMPTY for r, h in zip(S, has[b])]
+                    rank += top_k_rows(S)
                 store.add(f"dense-ph-{mname}", rank)
                 exps = Expander(wv, bm25).expand(qs.tokens)
                 for m in QE_M:
@@ -116,7 +115,7 @@ def run_phrase_retrieval() -> dict:
                         rank = []
                         for b in _batches(len(qs.qids)):
                             W = [expanded_weights(t, e, m, lam) for t, e in zip(qs.tokens[b], exps[b])]
-                            rank += top_k_rows(bm25.scores(W), positive_only=True)
+                            rank += top_k_rows(bm25.scores(W))
                         store.add(f"qe-ph-{mname}-m{m}-l{lam}", rank)
                 if ts.startswith("T"):
                     for qid, toks, e in zip(qs.qids, qs.tokens, exps):

@@ -9,7 +9,7 @@ import json
 import pandas as pd
 
 from config import (DENSE_MODELS, HYBRID_MODELS, PART4_RESULTS, PERIODS, PHRASE_MODELS,
-                    QE_MODELS, TEST_SETS, TREC_RUNS_DIR)
+                    QE_MODELS, TEST_SETS, TOP_K, TREC_RUNS_DIR)
 from part4 import analysis, qdep, refcheck, temporal, tuning
 from part4.data import add_run, load_test_set
 from part4.significance import randomisation_test
@@ -27,8 +27,8 @@ def export_trec(d, run: str) -> None:
     order = {q: i for i, q in enumerate(d.queries.qids)}
     r = r.assign(o=r["qid"].astype(str).map(order)).sort_values(["o", "rank"])
     with open(out / f"{run}.run", "w") as f:
-        for q, dn, rk, s in zip(r["qid"].astype(str), r["docno"], r["rank"], r["score"]):
-            f.write(f"{q} Q0 {dn} {rk} {s:.6f} {run}\n")
+        for q, dn, rk in zip(r["qid"].astype(str), r["docno"], r["rank"]):
+            f.write(f"{q} Q0 {dn} {rk} {TOP_K + 1 - rk} {run}\n")
 
 
 def _strip(t: pd.DataFrame) -> pd.DataFrame:
@@ -103,7 +103,10 @@ def run() -> None:
     rows = []
     for ts, d in data.items():
         ours = d.pq.loc["bm25"].reindex(d.queries.qids)
-        for r in refcheck.compare(d.ranking("bm25"), d.qrels, ours, d.kind):
+        export_trec(d, "bm25")
+        exported = pd.read_csv(TREC_RUNS_DIR / ts / "bm25.run", sep=" ",
+                               names=["qid", "iteration", "docno", "rank", "score", "tag"])
+        for r in refcheck.compare(exported, d.qrels, ours, d.kind):
             rows.append({"test set": ts, **r})
     save_table(pd.DataFrame(rows).set_index(["test set", "metric (ours)", "trec_eval measure"]),
                OUT, "metric_check")

@@ -176,7 +176,7 @@ LATENCY_SAMPLE = 100
 # ---------------------------------------------------------------------------
 # Bonus: phrase detection (gensim Phrases)
 # ---------------------------------------------------------------------------
-PHRASER_FILE = "phraser_P1P2.pkl"
+PHRASER_FILE = "phraser_P1.pkl"
 PHRASE_MIN_COUNT = 10          # same as Word2Vec's min_count
 PHRASE_THRESHOLD = 10.0        # gensim's default (original Mikolov et al. scorer)
 M1P_FILE = "w2v_P1_phrases.model"

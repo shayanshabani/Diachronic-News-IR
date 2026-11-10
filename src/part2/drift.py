@@ -5,9 +5,8 @@ Part 2.5: the three drift measures.
   cos_cont  = cos(M1[w], M2[w])          (same space, since M2 started from M1)
   cos_align = cos(M1[w], M2s[w] R)       (R from orthogonal Procrustes on 20k anchors)
   NN@10     = overlap of the 10 nearest neighbours in M1 and M2
-M2's neighbours are searched among words seen >= 10 times in P2, because the
-M1 words that (almost) never occur in P2 keep their old vectors in M2. The
-unfiltered version (all of M2's vocabulary) is also computed for comparison.
+The main comparison uses each model's full vocabulary. A second overlap
+restricts M2 candidates to words observed at least ten times in P2.
 """
 import numpy as np
 import pandas as pd
@@ -66,18 +65,18 @@ class DriftAnalysis:
         if model == "M1":
             return self.m1.neighbour_sets(words, k)
         if model == "M2":
-            return self.m2_cand.neighbour_sets(words, k, query_space=self.m2)
+            return self.m2.neighbour_sets(words, k)
         if model == "M2s":
             return self.m2s.neighbour_sets(words, k)
-        if model == "M2_all":   # literal version: all of M2's vocabulary, stale words included
-            return self.m2.neighbour_sets(words, k)
+        if model == "M2_filtered":
+            return self.m2_cand.neighbour_sets(words, k, query_space=self.m2)
         raise ValueError(model)
 
     def measures(self, words) -> pd.DataFrame:
         """The three drift measures (+ NN@10 between M1 and M2s, and the
         frequencies) for the words that are in M1, M2 and M2s."""
         words = [w for w in words if w in self.m1 and w in self.m2s]
-        n1, n2, n2s, n2all = (self.neighbours(m, words) for m in ("M1", "M2", "M2s", "M2_all"))
+        n1, n2, n2s, n2filtered = (self.neighbours(m, words) for m in ("M1", "M2", "M2s", "M2_filtered"))
         rows = []
         for w in words:
             rows.append({
@@ -85,7 +84,7 @@ class DriftAnalysis:
                 "cos_cont": float(self.m1[w] @ self.m2[w]),
                 "cos_align": float(self.m1[w] @ self.m2s_al[w]),
                 "nn10": nn_overlap(n1[w], n2[w]),
-                "nn10_unfiltered": nn_overlap(n1[w], n2all[w]),
+                "nn10_filtered": nn_overlap(n1[w], n2filtered[w]),
                 "nn10_M1_M2s": nn_overlap(n1[w], n2s[w]),
                 "freq_P1": int(self.counts["P1"].get(w, 0)),
                 "freq_P2": int(self.counts["P2"].get(w, 0)),

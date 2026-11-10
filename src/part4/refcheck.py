@@ -2,7 +2,7 @@
 CS533 Assignment 1 - Mohammadshayan Shabani (22601496) - m.shabani@bilkent.edu.tr
 
 Part 4.1: compare our metrics with pytrec_eval on the BM25 runs.
-trec_eval re-sorts by score, so we give it score = 1000 - rank. Its map_cut
+Read the score column from the exported ranking. The reference map_cut
 divides by R instead of min(R, 100), so we also compare after rescaling.
 """
 import pandas as pd
@@ -11,9 +11,9 @@ import pytrec_eval
 
 def _run_dict(run: pd.DataFrame, cut: int = 100) -> dict:
     out = {}
-    for qid, d, r in zip(run["qid"].astype(str), run["docno"], run["rank"]):
+    for qid, d, r, score in run[["qid", "docno", "rank", "score"]].itertuples(index=False, name=None):
         if r <= cut:
-            out.setdefault(qid, {})[d] = float(1000 - r)
+            out.setdefault(qid, {})[d] = float(score)
     return out
 
 

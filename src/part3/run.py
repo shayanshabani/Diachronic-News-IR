@@ -52,14 +52,14 @@ def lexical_runs(store, qs, bm25, tfidf, clock):
     rankings = []
     for b in _batches(len(qs.qids)):
         Sb = bm25.scores([bm25.plain_weights(t) for t in qs.tokens[b]])
-        rankings += top_k_rows(Sb, positive_only=True)
+        rankings += top_k_rows(Sb)
     store.add("bm25", rankings)
     clock.add(store.test_set, "BM25", time.perf_counter() - t0, len(qs.qids))
 
     t0 = time.perf_counter()
     rankings = []
     for b in _batches(len(qs.qids)):
-        rankings += top_k_rows(tfidf.scores(qs.tokens[b]), positive_only=True)
+        rankings += top_k_rows(tfidf.scores(qs.tokens[b]))
     store.add("tfidf", rankings)
     clock.add(store.test_set, "TF-IDF", time.perf_counter() - t0, len(qs.qids))
 
@@ -75,14 +75,14 @@ def dense_and_hybrid_runs(store, qs, dense, bm25, model, with_hybrid, clock):
     for b in _batches(len(qs.qids)):
         Sd = dense.scores(Q[b])
         Sd[~has[b]] = 0.0                                   # no embedding: s_emb = 0
-        tops = [top_k(row) if h else EMPTY for row, h in zip(Sd, has[b])]
+        tops = top_k_rows(Sd)
         dense_rank += tops
         if with_hybrid:
             th = time.perf_counter()
             Sb = bm25.scores([bm25.plain_weights(t) for t in qs.tokens[b]])
             for r in range(Sd.shape[0]):
-                b_top = top_k(Sb[r], positive_only=True)
-                lin, rr, nc = fuse(Sb[r], Sd[r], b_top, tops[r], HYBRID_ALPHAS)
+                b_top = top_k(Sb[r])
+                lin, rr, nc = fuse(Sb[r], Sd[r], b_top, tops[r] if has[b][r] else EMPTY, HYBRID_ALPHAS)
                 # endpoint check: alpha = 0 reproduces the dense ranking and
                 # alpha = 1 the BM25 ranking, i.e. the same score sequences
                 # (tied documents may be ordered differently: the fusion breaks
@@ -122,7 +122,7 @@ def qe_runs(store, qs, expander, bm25, model, clock):
             rankings = []
             for b in _batches(len(qs.qids)):
                 W = [expanded_weights(t, e, m, lam) for t, e in zip(qs.tokens[b], exps[b])]
-                rankings += top_k_rows(bm25.scores(W), positive_only=True)
+                rankings += top_k_rows(bm25.scores(W))
             store.add(f"qe-{model}-m{m}-l{lam}", rankings)
     n_settings = len(QE_M) * len(QE_LAMBDA)
     clock.add(store.test_set, "QE (expansion + weighted BM25)",
@@ -148,23 +148,23 @@ def measure_latency(texts, bm25, dense, expander) -> pd.DataFrame:
     """Each query processed alone, from raw text to its top-100 ranking."""
     def t_bm25(x):
         toks = retrieval_tokens(x)
-        return top_k(bm25.scores([bm25.plain_weights(toks)])[0], positive_only=True)
+        return top_k(bm25.scores([bm25.plain_weights(toks)])[0])
 
     def t_dense(x):
         Q, h = dense.encode_queries([retrieval_tokens(x)])
-        return top_k(dense.scores(Q)[0]) if h[0] else EMPTY
+        return top_k(dense.scores(Q)[0])
 
     def t_qe(x):
         toks = retrieval_tokens(x)
         e = expander.expand([toks], m=10)[0]
-        return top_k(bm25.scores([expanded_weights(toks, e, 10, 0.5)])[0], positive_only=True)
+        return top_k(bm25.scores([expanded_weights(toks, e, 10, 0.5)])[0])
 
     def t_hybrid(x):
         toks = retrieval_tokens(x)
         sb = bm25.scores([bm25.plain_weights(toks)])[0]
         Q, h = dense.encode_queries([toks])
         sd = dense.scores(Q)[0] if h[0] else np.zeros(bm25.N, np.float32)
-        lin, _, _ = fuse(sb, sd, top_k(sb, positive_only=True), top_k(sd) if h[0] else EMPTY, [0.5])
+        lin, _, _ = fuse(sb, sd, top_k(sb), top_k(sd) if h[0] else EMPTY, [0.5])
         return lin[0.5]
 
     rows = []

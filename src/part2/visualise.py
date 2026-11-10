@@ -12,8 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.decomposition import PCA
 
-# Colours: validated categorical slots 1 (blue) and 2 (orange) of the reference
-# palette; text stays in neutral ink.
+# Use the same period colours in all four panels.
 C_P1, C_P2 = "#2a78d6", "#eb6834"
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#d9d8d4"
 
