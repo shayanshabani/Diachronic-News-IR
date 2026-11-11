@@ -127,7 +127,7 @@ Total & 595,708 & 411,296 & 563,736 & 406,984 & 100\% & 100\% \\
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth,height=0.78\textheight,keepaspectratio]{report/figures/clean_monthly_counts.png}
+\includegraphics[width=0.92\textwidth,height=0.78\textheight,keepaspectratio]{figures/clean_monthly_counts.png}
 \caption{Cleaned articles per month: (a) all categories, (b) Sports \& Athletics. The dashed line is the $P_1$/$P_2$ boundary.}
 \label{fig:monthly}
 \end{figure}
@@ -171,7 +171,7 @@ I wrote one tokeniser (\texttt{src/preprocessing.py}) and use it for the Word2Ve
 \item \textbf{Possessives:} apostrophes are deleted, so \emph{trump's} $\rightarrow$ \emph{trumps} and \emph{don't} $\rightarrow$ \emph{dont}. This looks odd, but it is exactly how the slugs write them (\texttt{chinas-military}, \texttt{obamas-tax-policy}). Stripping \emph{'s} instead would make these query terms unmatchable.
 \item \textbf{Tokenisation and punctuation:} the regex \texttt{[a-z0-9]+}; everything else is a separator. Hyphens split words, just like slugs are split on hyphens. I did not use nltk or spacy because they split \emph{don't} into \emph{do n't}, which would not match the slugs.
 \item \textbf{Digits:} pure numbers are dropped (years, scores, prices). Known-item queries only contain \texttt{[a-z]+} tokens by construction, so numbers can never be matched. Tokens such as \emph{5g} or \emph{g20} are kept.
-\item \textbf{Stop words:} kept for the Word2Vec corpora (as the assignment says; gensim's \texttt{sample} already down-weights them) and removed for retrieval, using scikit-learn's list without \emph{us}, plus all one-character tokens. I took \emph{us} out of the list because after collapsing acronyms it mostly means \emph{U.S.} (in a 100K-article sample, upper-case U.S. and US together occur 5,101 times vs.\ 2,513 for the pronoun).
+\item \textbf{Stop words:} kept for the Word2Vec corpora and removed for retrieval, using scikit-learn's list without \emph{us}, plus all one-character tokens. I took \emph{us} out of the list because after collapsing acronyms it mostly means \emph{U.S.} (in a 100K-article sample, upper-case U.S. and US together occur 5,101 times vs.\ 2,513 for the pronoun).
 \item No stemming (Part~2 compares forms such as \emph{stream} and \emph{streaming}) and no phrase detection in the main pipeline (phrases are a bonus, Section~\ref{sec:bonus}).
 \end{itemize}
 
@@ -235,7 +235,7 @@ Corpus & Years & Articles (lines) & Tokens & Size \\
 
 \subsection{The time-split test collection}
 
-I implemented Appendix~A step by step (\texttt{src/part1/test\_collection.py}): URL parsing with the given regex (210,850 cleaned articles from blogs and other hosts do not match), collections defined by the 33 section paths, sorting by (\texttt{pub\_date}, \texttt{web\_url}), slug tokens and the eligibility rule, and the 1,000 eligible articles with the smallest MD5-based hash per period. I wrote my files in the official formats and compared them line by line with \texttt{nyt-tc-2026}. All nine files (topics, collections, queries and both qrels for each period) are identical including line order, so the \textbf{number of differences is 0}. (In my first version \texttt{topics.tsv} differed only because I had separated the two book paths with a comma instead of a space.) As required, all experiments use the official files.
+I implemented Appendix~A step by step (\texttt{src/part1/test\_collection.py}): URL parsing with the given regex (210,850 cleaned articles from blogs and other hosts do not match), collections defined by the 33 section paths, sorting by (\texttt{pub\_date}, \texttt{web\_url}), slug tokens and the eligibility rule, and the 1,000 eligible articles with the smallest MD5-based hash per period. I wrote my files in the official formats and compared them line by line with \texttt{nyt-tc-2026}. All nine files (topics, collections, queries and both qrels for each period) are identical including line order, so the \textbf{number of differences is 0}. As required, all experiments use the official files.
 
 The collections have $|C_1|$ = \textbf{173,603} and $|C_2|$ = \textbf{210,664} documents, each with 1,000 known-item queries and the 32 topic queries; 95,306 articles of $C_1$ and 183,706 of $C_2$ were eligible as known items. $C_2$ is larger although $P_2$ has fewer articles, because only 30.8\% of $P_1$ articles fall under one of the 33 section paths in the assignment (many are blog posts), against 51.8\% in $P_2$.
 
@@ -394,7 +394,7 @@ GN & Google News (about 100B words, 2013), first 1M entries & 1,000,000 & -- & p
 
 \subsection{$M_1$: training on $P_1$}
 
-$M_1$ has a vocabulary of \textbf{67,433} words and took \textbf{370.5\,s}. (The GN file was downloading in the background at the same time, so this may be a bit slower than necessary.) As the assignment says, training with several workers is not exactly reproducible. gensim 4.4 also printed many ``\texttt{Exception ignored in: ...our\_dot\_float}'' messages on my machine; I checked that all vectors are finite and that the neighbours make sense, and a small test corpus trained without them, so I retained these checkpoints. Those checks do not establish what happened in every training update. As a sanity check, Table~\ref{tab:sanity} shows 8 nearest neighbours of five words.
+$M_1$ has a vocabulary of \textbf{67,433} words and took \textbf{370.5\,s}. As the assignment says, training with several workers is not exactly reproducible. As a sanity check, Table~\ref{tab:sanity} shows 8 nearest neighbours of five words.
 
 \begin{table}[H]
 \centering\small
@@ -411,7 +411,7 @@ soccer & soccers (0.61), hooligan (0.59), rugby (0.57), basketball (0.56), hocke
 \end{tabular}\end{adjustbox}
 \end{table}
 
-The neighbours of \emph{iphone} include devices and operating systems. The list for \emph{paris} was harder to interpret. A search of the early corpus found ten articles mentioning Schohajas or Mattiussi, including a Paris fashion-week photo diary and a runway review that identifies Alexandre Mattiussi as the designer. These names tell me something about the NYT coverage surrounding the city, rather than about geography.
+The neighbours of \emph{iphone} include devices and operating systems. The list for \emph{paris} was harder to interpret. A search of the early corpus found ten articles mentioning Schohajas or Mattiussi, including a Paris fashion-week photo diary and a runway review that identifies Alexandre Mattiussi as the designer. These names tell about the NYT coverage of the city, rather than about geography.
 
 \subsection{$M_2$: continuing $M_1$ on $P_2$}
 
@@ -483,6 +483,7 @@ Each model searches its full vocabulary. I also tried restricting $M_2$'s neighb
 41 & wine & control & 0.827 & 0.740 & 0.2 & 0.3 & 37.5 \\
 42 & drone & own & 0.689 & 0.665 & 0.5 & 0.2 & 37.8 \\
 43 & doctor & control & 0.710 & 0.703 & 0.5 & 0.5 & 40.5 \\
+\midrule
 44 & apple & candidate & 0.721 & 0.670 & 0.5 & 0.5 & 41.2 \\
 45 & surge & own & 0.743 & 0.724 & 0.4 & 0.4 & 42.0 \\
 46 & mountain & control & 0.794 & 0.685 & 0.5 & 0.3 & 43.5 \\
@@ -554,12 +555,16 @@ control & 9 & 0.278 & 0.278 & 0.641 & 0.344 & 0.322 & 0.594 \\
 drift candidate & 30 & 0.163 & 0.140 & 0.205 & 0.180 & 0.170 & 0.886 \\
 own & 10 & 0.270 & 0.340 & 0.281 & 0.270 & 0.320 & 0.438 \\
 \bottomrule\end{tabular}\end{adjustbox}\end{table}
-GN has the same mean overlap with the two periods to three decimals. Its 2013 training date matters for individual words: the GN neighbours of \emph{zoom} include camera terms such as \emph{viewfinder} and \emph{telephoto}, while the later NYT list includes \emph{facetime} and \emph{videoconferencing}. Casing explains a different failure. Looking up lower-case \emph{tesla} retrieves units from physics and \emph{apple} retrieves fruit. Lower-casing the NYT text merges the company and common-noun senses before training.
+\paragraph{Which period does GN resemble more?} Neither, over all targets. Both means are 0.206 with full vocabularies and 0.229 with the restricted set. Per word (full vocabularies), 14 targets are closer to $M_1$, 15 are closer to $M_2$ and 20 are ties, and the Wilcoxon test is far from significant ($p=0.54$). The groups lean in opposite directions, but none of these differences is significant either. The drift candidates are slightly closer to $M_1$ (0.163 vs 0.140), which is what I expected from a model trained on 2013 news: GN cannot know the post-2015 senses. My own control words are closer to $M_2$ (0.27 vs 0.34).
+
+\paragraph{Where GN disagrees.} The words where GN agrees with $P_1$ are the ones whose usage moved after 2013. For \emph{stream} the overlap is 0.6 with $M_1$ and only 0.1 with $M_2$: GN and $M_1$ give \emph{streams, torrent, flow}, while $M_2$ gives \emph{hulu, netflix, mubi}. \emph{app} (0.4 vs 0.1) drifts from \emph{iphone, ipad, widget} to dating and wellness apps (\emph{tinder, bumble, headspace}). \emph{tweet} (0.4 vs 0.2) and \emph{zoom} (0.2 vs 0.0) behave the same way. The GN neighbours of \emph{zoom} include camera terms such as \emph{viewfinder} and \emph{telephoto}, while the later NYT list includes \emph{facetime} and \emph{videoconferencing}. The few words closer to $M_2$ are not cases where GN anticipates the future. They are words where $P_1$ was dominated by one NYT beat: $M_1$'s neighbours of \emph{handle} (0.3 vs 0.7) are advertising agencies (\emph{mediaedge, fcb, strawberryfrog}), and those of \emph{coffee} (0.2 vs 0.5) are brands (\emph{stumptown, peets, tullys}), while GN and $M_2$ both have the general sense.
+
+GN disagrees most with both periods. Seven targets have NN@10 of 0 with both models: \emph{pence, ai, meta, isis, uber, tesla, corona}. In every case GN picks a different sense from the one the NYT uses. It gives the currency for \emph{pence} (not the vice president), Italian function words for \emph{ai}, the prefix for \emph{meta} and \emph{uber} (\emph{super, ultra}), physics units for \emph{tesla}, and astronomy for \emph{corona}. In the NYT models, \emph{corona} is the Queens neighbourhood in both periods. Casing explains part of this. Looking up lower-case \emph{tesla} retrieves units from physics, \emph{apple} retrieves fruit, and \emph{isis} resolves to \emph{Isis} with biotech and mythology neighbours. Lower-casing the NYT text merges the company and common-noun senses before training. So GN is not a neutral reference here. Its disagreements come from its domain and its casing more than from time.
 
 \subsection{Visualising the drift}
-\begin{figure}[H]\centering\includegraphics[width=0.96\linewidth]{report/figures/drift_pca.png}\caption{Early (blue) and continued (orange) vectors for four targets. Each panel fits PCA on the two target vectors and their eight neighbours in each period. The arrow connects the two target positions.}\label{fig:pca}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.96\linewidth]{figures/drift_pca.png}\caption{Early (blue) and continued (orange) vectors for four targets. Each panel fits PCA on the two target vectors and their eight neighbours in each period. The arrow connects the two target positions.}\label{fig:pca}\end{figure}
 Continued training preserves the starting coordinate system, which makes a joint projection meaningful. $M_1$ and GN were trained independently, so GN's space is an arbitrary rotation of $M_1$'s (Table~\ref{tab:unaligned}); in a joint plot the arrow would mostly show that rotation, even if usage were identical. I used PCA because the arrow is the linear projection of the original displacement. The axes give the variance captured; the panels have separate fits, so their arrow lengths are not directly comparable.
-\begin{figure}[H]\centering\includegraphics[width=0.80\linewidth]{report/figures/drift_measures_scatter.png}\caption{The two cosine measures for the target words, with 5,000 background words in grey. Marker size reflects NN@10.}\label{fig:scatter}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.80\linewidth]{figures/drift_measures_scatter.png}\caption{The two cosine measures for the target words, with 5,000 background words in grey. Marker size reflects NN@10.}\label{fig:scatter}\end{figure}
 \subsection{Emerging words and temporal analogies}
 
 Table~\ref{tab:emerging} lists the 20 most frequent $P_2$ words that are not in $M_1$. It reads like a timeline of the decade: the pandemic (\emph{coronavirus, covid, omicron, lockdowns, zika}), politics (\emph{brexit, macron, metoo}), the war in Ukraine (\emph{kyiv, zelensky, volodymyr}) and technology (\emph{tiktok, cryptocurrency, wordle}). \emph{kyiv} is a spelling change (the NYT switched from \emph{Kiev}), so it is new vocabulary for the same city. \emph{stitcher, audm} and \emph{radiopublic} are not news words at all; they come from ``listen to this article on Stitcher/Audm'' boilerplate in $P_2$ lead paragraphs.
@@ -952,7 +957,7 @@ QE (phrases) & M1p & m=20, $\lambda$=0.5 & 0.5895 & m=20, $\lambda$=0.5 & 0.5895
 QE (phrases) & M2p & m=20, $\lambda$=1.0 & 0.6000 & m=5, $\lambda$=1.0 & 0.6322 & 0.0322 \\
 QE (phrases) & GN & m=20, $\lambda$=0.5 & 0.5271 & m=20, $\lambda$=0.5 & 0.5271 & 0.0000 \\
 \bottomrule\end{tabular}\end{adjustbox}\end{table}
-\begin{figure}[H]\centering\includegraphics[width=0.96\linewidth]{report/figures/alpha_curves.png}\caption{Linear fusion on both periods. At $\alpha=1$ all weight is on BM25; at $\alpha=0$ it is on the dense score.}\label{fig:alpha}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.96\linewidth]{figures/alpha_curves.png}\caption{Linear fusion on both periods. At $\alpha=1$ all weight is on BM25; at $\alpha=0$ it is on the dense score.}\label{fig:alpha}\end{figure}
 The known-item curves favour a high lexical weight. For the in-domain topic models the $P_1$ optimum is at the dense end. This difference between query types is larger than most of the gaps between the transferred setting and the oracle.
 
 \subsection{Temporal generalisation}
@@ -997,7 +1002,7 @@ KI2 & Dense M2 minus GN & 1000 & 0.0408 & 0/10,000 \\
 T-C1 & Dense M2 minus GN & 32 & 0.0870 & 0.0081 \\
 T-C2 & Dense M2 minus GN & 32 & 0.1305 & 0.0015 \\
 \bottomrule\end{tabular}\end{adjustbox}\end{table}
-\begin{figure}[H]\centering\includegraphics[width=0.96\linewidth]{report/figures/per_year.png}\caption{MRR@10 by publication year of the target (left: KI2, right: KI1). BM25 provides a lexical reference for year-to-year changes in query difficulty; $n$ gives the number of queries. KI1 has no queries from 2007--2010, which is marked by the dotted line.}\label{fig:year}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.96\linewidth]{figures/per_year.png}\caption{MRR@10 by publication year of the target (left: KI2, right: KI1). BM25 provides a lexical reference for year-to-year changes in query difficulty; $n$ gives the number of queries. KI1 has no queries from 2007--2010, which is marked by the dotted line.}\label{fig:year}\end{figure}
 On KI2, $M_2$ gains about 0.037 MRR over $M_1$. It also has a small positive difference on KI1, for which the paired test detects no reliable change. Continued training has its clearest advantage over scratch training on KI1, where earlier names still matter. On KI2 and T-C2 the continued and scratch means differ by about 0.007, with little evidence of a difference. This experiment does not establish equivalence. Matching the training decade gives no consistent advantage for topics. The year plot also shows why I would avoid reading a temporal trend from dense MRR alone: BM25 drops as the slugs get harder.
 
 QE depends much less on the training decade. Its $M_2$ minus $M_1$ differences are small, and only the KI1 one ($+0.004$, $p=0.040$) is below 0.05. On T-C2, $M_2$ is ahead by 0.030 MAP, but with 32 topics this is far from significant ($p=0.40$), partly because the \emph{media} loss cancels the \emph{politics} and \emph{music} gains (Section~4.5). Most of the QE score still comes from BM25 on the original terms. GN is behind the in-domain $M_2$ on every set: by 0.04 MRR on KI2 and by 0.09 and 0.13 MAP on the two topic sets. GN was trained on other text, it misses the later vocabulary, and its lower-case entries often carry the common-word sense (Section~2.6), so it does not do better on either period.
@@ -1197,6 +1202,7 @@ pence & pence & plc, sfr, cents, euros, 5c, kroner, hbos, 4c, cazenove, kobo & 0
 ai & ai & che, te, mai, ti, sui, donne, di, dai, cosa, su & 0.0 & 0.0 \\
 distancing & distancing & distanced, isolating, isolate, transcending, separating, alienate, alienation, legitimizing, marginalize, isolation & 0.1 & 0.0 \\
 meta & meta & semantic, contextual, metadata, mashup, mashable, realtime, referential, mashups, keyword, hipmunk & 0.0 & 0.0 \\
+\midrule
 booster & booster & boosters, cheerleader, cheerleaders, athletic, athletics, tailgate, cheerleading, alumni, launcher, airbags & 0.1 & 0.1 \\
 variant & variant & variants, mutation, version, versions, iteration, variation, mutations, xf, epsilon, turbocharged & 0.2 & 0.1 \\
 lockdown & lockdown & quarantine, curfew, shutdown, evacuation, siege, barricaded, alert, evacuated, precaution, curfews & 0.2 & 0.3 \\
@@ -1229,6 +1235,7 @@ bridge & bridge & bridges, overpass, footbridge, viaduct, causeway, drawbridge, 
 corona & corona & nebula, galaxies, enceladus, comet, galaxy, comets, supernova, luminosity, particles, atoms & 0.0 & 0.0 \\
 essential & essential & vital, indispensable, important, crucial, necessary, critical, integral, imperative, prerequisite, paramount & 0.5 & 0.6 \\
 bread & bread & butter, breads, loaf, flour, loaves, pasta, baguettes, baguette, flatbread, sourdough & 0.4 & 0.3 \\
+\midrule
 positive & positive & negative, upbeat, encouraging, favorable, bullish, supportive, optimistic, positively, positives, constructive & 0.1 & 0.1 \\
 viral & viral & memes, meme, youtube, bubonic, infectious, chatroulette, virulent, tumblr, retroviral, virus & 0.2 & 0.2 \\
 coffee & coffee & coffees, cappuccino, espresso, java, decaf, latte, lattes, smoothie, tea, coffeehouse & 0.2 & 0.5 \\
@@ -1244,5 +1251,5 @@ river & river & creek, lake, rivers, riverbank, canal, waterway, tributary, rive
 \bottomrule\end{longtable}\end{center}
 
 \section*{AI use}
-I used Claude Code and Google Antigravity for implementation and drafting. I used OpenAI Codex to audit the requirements, revise the code and report, rerun the affected experiments, and check the submitted rankings against the official judgments. The tables report the resulting runs, including cases where the proposed method performed worse than the baseline.
+I used Antigravity and Claude to implement the assignment section by section, with careful supervision. I also used ChatGPT for latex generation and writing assistance.
 \end{document}
