@@ -1,6 +1,6 @@
 # CS533 Assignment 1
 **Word Embeddings, Semantic Drift, and Retrieval Across Two Decades of News**
-Mohammadshayan Shabani (22601496) · m.shabani@bilkent.edu.tr
+Mohammadshayan Shabani
 
 ## Setup
 
